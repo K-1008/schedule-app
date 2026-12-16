@@ -4,15 +4,39 @@ import { cn } from "@/lib/utils";
 import { cssVar, OVERDUE_COLOR } from "@/lib/colors";
 import { WEEKDAY_LABELS, isOverdue, type Ymd } from "@/lib/date";
 import { selectDay, type ScheduleData } from "@/lib/schedule";
+import { eventShortTime } from "./format";
 
 const HEAD = [1, 2, 3, 4, 5, 6, 0];
 
-function Dot({ color, count, label }: { color: string; count: number; label: string }) {
-  if (count === 0) return null;
+/** 1マスに出す件数（スマホ / PC）。超えた分は「+N件」にまとめる */
+const MAX_MOBILE = 2;
+const MAX_PC = 3;
+
+type Item = { key: string; color: string; time: string; title: string };
+
+function MonthItem({ item, index }: { item: Item; index: number }) {
   return (
-    <span className="inline-flex items-center gap-0.5 text-[11px] tabular-nums" title={`${label} ${count}件`}>
-      <span className="h-2 w-2 rounded-full" style={{ background: color }} />
-      <span className="hidden sm:inline">{count}</span>
+    <span
+      className={cn(
+        "w-full min-w-0 items-center gap-1 rounded-sm px-0.5 text-[10px] leading-tight sm:text-xs",
+        index >= MAX_MOBILE ? "hidden sm:flex" : "flex",
+      )}
+      title={`${item.time} ${item.title}`}
+    >
+      <span className="h-3 w-[3px] shrink-0 rounded-full" style={{ background: item.color }} />
+      {item.time && (
+        <span className="hidden shrink-0 tabular-nums text-muted-foreground sm:inline">{item.time}</span>
+      )}
+      <span className="truncate">{item.title}</span>
+    </span>
+  );
+}
+
+function More({ count, max, className }: { count: number; max: number; className: string }) {
+  if (count <= max) return null;
+  return (
+    <span className={cn("px-0.5 text-[10px] text-muted-foreground sm:text-xs", className)}>
+      +{count - max}件
     </span>
   );
 }
@@ -48,8 +72,21 @@ export function MonthView({
       <div className="grid grid-cols-7">
         {weeks.flat().map((day, i) => {
           const s = selectDay(data, day, today, "due-on-day");
-          const deadlines = s.deadline.active;
-          const anyOverdue = deadlines.some((t) => isOverdue(t.due_date!, t.due_time, now));
+          // 予定 → 締め切りの順に並べる
+          const items: Item[] = [
+            ...s.event.map((e) => ({
+              key: `e-${e.id}`,
+              color: cssVar("event"),
+              time: e.all_day ? "" : eventShortTime(e, day),
+              title: e.title,
+            })),
+            ...s.deadline.active.map((t) => ({
+              key: `d-${t.id}`,
+              color: isOverdue(t.due_date!, t.due_time, now) ? OVERDUE_COLOR : cssVar("deadline"),
+              time: t.due_time ? `〆${t.due_time.slice(0, 5)}` : "〆",
+              title: t.title,
+            })),
+          ];
           const inMonth = day.slice(0, 7) === ym;
           const isToday = day === today;
           return (
@@ -58,28 +95,25 @@ export function MonthView({
               type="button"
               onClick={() => onOpenDay(day)}
               className={cn(
-                "flex min-h-[4.5rem] flex-col items-start gap-1 border-b border-r p-1.5 text-left hover:bg-foreground/5 sm:min-h-[6rem]",
+                "flex min-h-[5.5rem] min-w-0 flex-col items-start gap-0.5 border-b border-r p-1 text-left hover:bg-foreground/5 sm:min-h-[7.5rem] sm:p-1.5",
                 i % 7 === 6 && "border-r-0",
                 !inMonth && "bg-foreground/[0.03] text-muted-foreground",
               )}
-              aria-label={`${day}の4区分を開く`}
+              aria-label={`${day}の4区分を開く（予定と締め切り ${items.length}件）`}
             >
               <span
                 className={cn(
-                  "grid h-6 w-6 place-items-center rounded-full text-sm tabular-nums",
+                  "mb-0.5 grid h-6 w-6 place-items-center rounded-full text-sm tabular-nums",
                   isToday && "bg-foreground font-semibold text-background",
                 )}
               >
                 {Number(day.slice(8))}
               </span>
-              <span className="flex flex-wrap gap-x-1.5 gap-y-0.5">
-                <Dot color={cssVar("event")} count={s.event.length} label="予定" />
-                <Dot
-                  color={anyOverdue ? OVERDUE_COLOR : cssVar("deadline")}
-                  count={deadlines.length}
-                  label="締め切り"
-                />
-              </span>
+              {items.slice(0, MAX_PC).map((item, idx) => (
+                <MonthItem key={item.key} item={item} index={idx} />
+              ))}
+              <More count={items.length} max={MAX_MOBILE} className="sm:hidden" />
+              <More count={items.length} max={MAX_PC} className="hidden sm:inline" />
             </button>
           );
         })}
