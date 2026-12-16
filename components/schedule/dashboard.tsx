@@ -102,21 +102,30 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
   const [data, setData] = useState<ScheduleData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const reqId = useRef(0);
+  // 手元で変更した回数。読み込み中に変更があれば、その結果は古いので読み直す
+  const mutationSeq = useRef(0);
 
   const load = useCallback(async () => {
     const id = ++reqId.current;
+    const seq = mutationSeq.current;
     try {
       const d = await fetchSchedule(from, to);
-      if (id === reqId.current) {
-        setData(d);
-        setError(null);
+      if (id !== reqId.current) return;
+      if (seq !== mutationSeq.current) {
+        loadRef.current();
+        return;
       }
+      setData(d);
+      setError(null);
     } catch (e) {
       if (id === reqId.current) setError(`データを読み込めませんでした: ${errorMessage(e)}`);
     }
   }, [from, to]);
 
+  // 「元に戻す」などあとから呼ばれる処理が、常に今の表示期間で読み直せるようにする
+  const loadRef = useRef(load);
   useEffect(() => {
+    loadRef.current = load;
     load();
   }, [load]);
 
@@ -127,31 +136,30 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [load]);
 
-  // ---- 手元の状態を書き換える小さな関数 ----
+  // ---- 手元の状態を書き換える小さな関数（書き換えたら mutationSeq を進める） ----
+  const update = (fn: (d: ScheduleData) => ScheduleData) => {
+    mutationSeq.current++;
+    setData((d) => d && fn(d));
+  };
   const putTask = (t: Task) =>
-    setData((d) => d && { ...d, tasks: [...d.tasks.filter((x) => x.id !== t.id), t] });
+    update((d) => ({ ...d, tasks: [...d.tasks.filter((x) => x.id !== t.id), t] }));
   const dropTask = (id: string) =>
-    setData((d) => d && { ...d, tasks: d.tasks.filter((x) => x.id !== id) });
+    update((d) => ({ ...d, tasks: d.tasks.filter((x) => x.id !== id) }));
   const putEvent = (e: ScheduleEvent) =>
-    setData((d) => d && { ...d, events: [...d.events.filter((x) => x.id !== e.id), e] });
+    update((d) => ({ ...d, events: [...d.events.filter((x) => x.id !== e.id), e] }));
   const dropEvent = (id: string) =>
-    setData((d) => d && { ...d, events: d.events.filter((x) => x.id !== id) });
+    update((d) => ({ ...d, events: d.events.filter((x) => x.id !== id) }));
   const putLog = (l: RoutineLog) =>
-    setData(
-      (d) =>
-        d && {
-          ...d,
-          logs: [...d.logs.filter((x) => !(x.task_id === l.task_id && x.done_on === l.done_on)), l],
-        },
-    );
+    update((d) => ({
+      ...d,
+      logs: [...d.logs.filter((x) => !(x.task_id === l.task_id && x.done_on === l.done_on)), l],
+    }));
   const dropLog = (taskId: string, day: Ymd) =>
-    setData(
-      (d) => d && { ...d, logs: d.logs.filter((x) => !(x.task_id === taskId && x.done_on === day)) },
-    );
+    update((d) => ({ ...d, logs: d.logs.filter((x) => !(x.task_id === taskId && x.done_on === day)) }));
 
   const fail = (e: unknown) => {
     setError(`保存できませんでした: ${errorMessage(e)}`);
-    load();
+    loadRef.current();
   };
 
   // ---- 「元に戻す」 ----
