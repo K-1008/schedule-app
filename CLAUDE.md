@@ -1,0 +1,63 @@
+# スケジュールアプリ
+
+@AGENTS.md
+
+## 目的
+今日のタスク・今日の予定・定期タスク・締め切りを1画面で見る個人用アプリ。
+「今日」「週」「月」の表示を切り替えられる。iPhone（PWA）とPCで使う。
+（将来）ClaudeからもMCPサーバー経由で予定やタスクを操作できる。
+
+## 技術
+Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Auth、メールとパスワードでログイン）
+テンプレートは `create-next-app -e with-supabase`。Supabaseクライアントは `lib/supabase/{client,server}.ts` を使う。
+（将来）Vercel / mcp-handler
+
+## 画面のルール
+- PCは上部のボタンで2×2と4列を切り替える（最初は2×2、選んだ配置は localStorage に保存）。スマホは下部タブで区分を切り替える
+- 上部で「今日」「週」「月」を切り替える
+  - 週: 月曜始まりの7日を横並び。各日に予定・do_date がその日のタスク・due_date がその日の締め切り・その曜日の定期タスクを区分の色で出す
+  - 月: カレンダーのマス目。各日の予定と締め切りの件数を色の点で出し、日付を押すとその日の4区分を表示
+- 4区分は色で分け、見出しと左端の線に付ける。初期色は今日のタスク紫・今日の予定緑・定期タスクオレンジ・締め切り青。赤は期限切れ専用（色の選択肢に入れない）
+- 色は設定画面（/settings）で変えられ、user_settings に保存する（アカウント単位で端末共通）。色はCSS変数で一元管理する
+- 今日のタスクと定期タスクはチェックすると薄くなって消え、7秒「元に戻す」を出す。押し間違いに備え、各区分の下の「完了済み（今日）」の折りたたみからも戻せる
+- 定期タスクは weekdays（0=日〜6=土）で曜日指定し、指定曜日にだけ表示する。完了は routine_logs に記録し、次の指定曜日にまた出る
+- 未完了の今日のタスクは翌日に繰り越す（do_date が今日以前かつ未完了を表示）
+- 締め切りは「終日」か「時刻指定」。近い順に並べる。期限切れは赤: 終日は due_date の翌日0時から、時刻指定はその時刻を過ぎたら。今日が締め切りなら期限切れにしない
+- 予定はGoogleカレンダーのように「終日」か「開始〜終了の日時」を選ぶ。複数日にまたがってよく、またがる日すべてに表示する
+- 画面の文言は日本語
+
+## 開発のルール
+- 日付は必ず Asia/Tokyo で判定する（サーバーはUTC）。日付計算は `lib/date.ts` の関数を通す。`new Date().toISOString().slice(0,10)` のようなUTC前提の書き方をしない。週は月曜始まり
+- 全テーブルでRLSを有効にし、`auth.uid() = user_id` で絞る
+- DBの変更は supabase/migrations/ に日付付きSQLファイルで残す（ユーザーがSQL Editorで実行する）
+- リポジトリは公開。鍵やトークンはコードに書かず環境変数から読む。secret（service_role）キーは使わない
+- .env.local はコミットしない。コミットの前に `git status` と差分で鍵が入っていないか確かめる
+- 大きな変更の前は計画を出して確認を取る
+- 通知とMCP連携はフェーズ1では作らない
+
+## スキルの使い分け
+- DBのテーブル・列・RLSを変える → `db-change`（あわせて `supabase-postgres-best-practices`）
+- Supabaseの認証・クライアント・エラー調査 → `supabase`
+- Reactコンポーネントやデータ取得を書く・直す → `vercel-react-best-practices`
+- Next.jsのAPIや書き方に迷う → `node_modules/next/dist/docs/`（AGENTS.md）
+- pushの前 → 組み込みの `/code-review` と `/security-review`
+- フェーズの終わり → `/phase-done`（人が打ったときだけ動く）
+
+## データモデル
+| テーブル | 主な列 | 役割 |
+|---|---|---|
+| tasks | id, user_id, title, memo, kind（today / routine / deadline）, weekdays（int[]）, do_date（date）, due_date（date）, due_time（time、空なら終日）, done, done_at, created_at | 今日のタスク・定期タスク・締め切り |
+| routine_logs | id, task_id, user_id, done_on（date） | 定期タスクをその日に終えた記録（task_id + done_on で一意） |
+| events | id, user_id, title, memo, all_day（bool）, start_date, end_date（date、終日用）, start_at, end_at（timestamptz、時間指定用） | 予定 |
+| user_settings | user_id（主キー）, colors（jsonb）, updated_at | 区分ごとの色 |
+
+colors の例: `{"today":"#8b5cf6","event":"#22c55e","routine":"#f97316","deadline":"#3b82f6"}`。行がなければ初期色。
+
+4区分の取り出し条件（日付はすべて日本時間）:
+- 今日のタスク: kind = today、do_date <= 今日、done = false
+- 今日の予定: 終日なら start_date <= 今日 <= end_date、時間指定なら start_at〜end_at が今日にかかるもの
+- 定期タスク: kind = routine、weekdays に今日の曜日を含み、今日の routine_logs がない
+- 締め切り: kind = deadline、done = false、due_date → due_time 昇順（終日はその日の最後）
+
+## 進捗
+フェーズ1（MVP）実装済み・動作確認待ち（Supabase接続での確認はユーザーが行う）

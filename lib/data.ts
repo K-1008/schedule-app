@@ -1,0 +1,136 @@
+/**
+ * Supabase との読み書き（ブラウザ側）。RLS で自分の行だけが対象になる。
+ * user_id は DB の default auth.uid() で入るので送らない。
+ */
+import { createClient } from "@/lib/supabase/client";
+import { addDays, jstToIso, type Ymd } from "@/lib/date";
+import type { ScheduleData } from "@/lib/schedule";
+import type { Colors, RoutineLog, ScheduleEvent, Task, TaskKind } from "@/lib/types";
+
+function check<T>(res: { data: T | null; error: { message: string } | null }): T {
+  if (res.error) throw new Error(res.error.message);
+  return res.data as T;
+}
+
+/** 期間 [from, to]（日本時間の日付、両端含む）の表示に必要なデータをまとめて取る */
+export async function fetchSchedule(from: Ymd, to: Ymd): Promise<ScheduleData> {
+  const supabase = createClient();
+  const startIso = jstToIso(from);
+  const endIso = jstToIso(addDays(to, 1));
+
+  const [tasks, logs, events] = await Promise.all([
+    // 未完了のタスクすべて + 期間内（以降）に完了したタスク
+    supabase.from("tasks").select("*").or(`done.eq.false,done_at.gte."${startIso}"`),
+    supabase.from("routine_logs").select("*").gte("done_on", from).lte("done_on", to),
+    supabase
+      .from("events")
+      .select("*")
+      .or(
+        `and(all_day.eq.true,start_date.lte.${to},end_date.gte.${from}),` +
+          `and(all_day.eq.false,start_at.lt."${endIso}",end_at.gte."${startIso}")`,
+      ),
+  ]);
+
+  return {
+    tasks: check<Task[]>(tasks),
+    logs: check<RoutineLog[]>(logs),
+    events: check<ScheduleEvent[]>(events),
+  };
+}
+
+// ---------- tasks ----------
+
+export type TaskInput = {
+  title: string;
+  memo: string | null;
+  kind: TaskKind;
+  weekdays: number[];
+  do_date: Ymd | null;
+  due_date: Ymd | null;
+  due_time: string | null;
+};
+
+export async function createTask(input: TaskInput): Promise<Task> {
+  const supabase = createClient();
+  return check<Task>(await supabase.from("tasks").insert(input).select().single());
+}
+
+export async function updateTask(id: string, input: Partial<TaskInput>): Promise<Task> {
+  const supabase = createClient();
+  return check<Task>(await supabase.from("tasks").update(input).eq("id", id).select().single());
+}
+
+export async function deleteTask(id: string): Promise<void> {
+  const supabase = createClient();
+  check(await supabase.from("tasks").delete().eq("id", id));
+}
+
+export async function setTaskDone(id: string, done: boolean): Promise<Task> {
+  const supabase = createClient();
+  return check<Task>(
+    await supabase
+      .from("tasks")
+      .update({ done, done_at: done ? new Date().toISOString() : null })
+      .eq("id", id)
+      .select()
+      .single(),
+  );
+}
+
+// ---------- routine_logs ----------
+
+export async function logRoutine(taskId: string, day: Ymd): Promise<RoutineLog> {
+  const supabase = createClient();
+  return check<RoutineLog>(
+    await supabase
+      .from("routine_logs")
+      .upsert({ task_id: taskId, done_on: day }, { onConflict: "task_id,done_on" })
+      .select()
+      .single(),
+  );
+}
+
+export async function unlogRoutine(taskId: string, day: Ymd): Promise<void> {
+  const supabase = createClient();
+  check(await supabase.from("routine_logs").delete().eq("task_id", taskId).eq("done_on", day));
+}
+
+// ---------- events ----------
+
+export type EventInput = {
+  title: string;
+  memo: string | null;
+  all_day: boolean;
+  start_date: Ymd | null;
+  end_date: Ymd | null;
+  start_at: string | null;
+  end_at: string | null;
+};
+
+export async function createEvent(input: EventInput): Promise<ScheduleEvent> {
+  const supabase = createClient();
+  return check<ScheduleEvent>(await supabase.from("events").insert(input).select().single());
+}
+
+export async function updateEvent(id: string, input: EventInput): Promise<ScheduleEvent> {
+  const supabase = createClient();
+  return check<ScheduleEvent>(
+    await supabase.from("events").update(input).eq("id", id).select().single(),
+  );
+}
+
+export async function deleteEvent(id: string): Promise<void> {
+  const supabase = createClient();
+  check(await supabase.from("events").delete().eq("id", id));
+}
+
+// ---------- user_settings ----------
+
+export async function saveColors(userId: string, colors: Colors): Promise<void> {
+  const supabase = createClient();
+  check(
+    await supabase
+      .from("user_settings")
+      .upsert({ user_id: userId, colors, updated_at: new Date().toISOString() }),
+  );
+}

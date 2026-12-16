@@ -1,0 +1,425 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ChevronLeft, ChevronRight, Columns4, Grid2x2, LogOut, Settings } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { colorVars, cssVar } from "@/lib/colors";
+import {
+  addDays,
+  addMonths,
+  formatMd,
+  formatYm,
+  monthGrid,
+  todayJst,
+  weekDays,
+  type Ymd,
+} from "@/lib/date";
+import {
+  createEvent,
+  createTask,
+  deleteEvent,
+  deleteTask,
+  fetchSchedule,
+  logRoutine,
+  setTaskDone,
+  unlogRoutine,
+  updateEvent,
+  updateTask,
+  type EventInput,
+  type TaskInput,
+} from "@/lib/data";
+import { selectDay, type ScheduleData } from "@/lib/schedule";
+import { createClient } from "@/lib/supabase/client";
+import type { Category, Colors, RoutineLog, ScheduleEvent, Task } from "@/lib/types";
+import { DayView, leavingKey, type DayHandlers, type Layout } from "./day-view";
+import { WeekView } from "./week-view";
+import { MonthView } from "./month-view";
+import { Editor, type EditTarget } from "./editor";
+import { Toasts, type Toast } from "./toasts";
+
+type View = "day" | "week" | "month";
+
+const LAYOUT_KEY = "schedule.layout";
+const FADE_MS = 350;
+
+const TAB_LABELS: Record<Category, string> = {
+  today: "タスク",
+  event: "予定",
+  routine: "定期",
+  deadline: "締切",
+};
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function errorMessage(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+export function Dashboard({ initialColors }: { initialColors: Colors }) {
+  const router = useRouter();
+
+  // ---- 時刻（1分ごとに更新。日付が変わったら「今日」も変わる） ----
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  const today = todayJst(now);
+
+  const [view, setView] = useState<View>("day");
+  const [date, setDate] = useState<Ymd>(today);
+  // 「今日」を見ている間に日付が変わったら、新しい今日に合わせる
+  const prevToday = useRef(today);
+  useEffect(() => {
+    if (prevToday.current !== today) {
+      const old = prevToday.current;
+      prevToday.current = today;
+      setDate((d) => (d === old ? today : d));
+    }
+  }, [today]);
+
+  // ---- PCの配置（2×2 / 4列）はブラウザに保存 ----
+  const [layout, setLayout] = useState<Layout>("grid");
+  useEffect(() => {
+    const saved = window.localStorage.getItem(LAYOUT_KEY);
+    if (saved === "grid" || saved === "columns") setLayout(saved);
+  }, []);
+  const changeLayout = (l: Layout) => {
+    setLayout(l);
+    window.localStorage.setItem(LAYOUT_KEY, l);
+  };
+
+  const [mobileTab, setMobileTab] = useState<Category>("today");
+
+  // ---- 表示期間とデータ ----
+  const week = useMemo(() => weekDays(date), [date]);
+  const grid = useMemo(() => monthGrid(date), [date]);
+  const [from, to] =
+    view === "day" ? [date, date] : view === "week" ? [week[0], week[6]] : [grid[0][0], grid.at(-1)![6]];
+
+  const [data, setData] = useState<ScheduleData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const reqId = useRef(0);
+
+  const load = useCallback(async () => {
+    const id = ++reqId.current;
+    try {
+      const d = await fetchSchedule(from, to);
+      if (id === reqId.current) {
+        setData(d);
+        setError(null);
+      }
+    } catch (e) {
+      if (id === reqId.current) setError(`データを読み込めませんでした: ${errorMessage(e)}`);
+    }
+  }, [from, to]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // 別の端末で変更した分を、画面に戻ってきたときに読み直す
+  useEffect(() => {
+    const onVisible = () => document.visibilityState === "visible" && load();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [load]);
+
+  // ---- 手元の状態を書き換える小さな関数 ----
+  const putTask = (t: Task) =>
+    setData((d) => d && { ...d, tasks: [...d.tasks.filter((x) => x.id !== t.id), t] });
+  const dropTask = (id: string) =>
+    setData((d) => d && { ...d, tasks: d.tasks.filter((x) => x.id !== id) });
+  const putEvent = (e: ScheduleEvent) =>
+    setData((d) => d && { ...d, events: [...d.events.filter((x) => x.id !== e.id), e] });
+  const dropEvent = (id: string) =>
+    setData((d) => d && { ...d, events: d.events.filter((x) => x.id !== id) });
+  const putLog = (l: RoutineLog) =>
+    setData(
+      (d) =>
+        d && {
+          ...d,
+          logs: [...d.logs.filter((x) => !(x.task_id === l.task_id && x.done_on === l.done_on)), l],
+        },
+    );
+  const dropLog = (taskId: string, day: Ymd) =>
+    setData(
+      (d) => d && { ...d, logs: d.logs.filter((x) => !(x.task_id === taskId && x.done_on === day)) },
+    );
+
+  const fail = (e: unknown) => {
+    setError(`保存できませんでした: ${errorMessage(e)}`);
+    load();
+  };
+
+  // ---- 「元に戻す」 ----
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const toastId = useRef(0);
+  const dismissToast = useCallback((id: number) => setToasts((ts) => ts.filter((t) => t.id !== id)), []);
+  const pushToast = (message: string, undo?: () => void) =>
+    setToasts((ts) => [...ts.slice(-2), { id: ++toastId.current, message, undo }]);
+
+  // ---- 完了・未完了 ----
+  const [leaving, setLeaving] = useState<Set<string>>(new Set());
+
+  const uncomplete = async (category: Category, task: Task, day: Ymd) => {
+    try {
+      if (category === "routine") {
+        await unlogRoutine(task.id, day);
+        dropLog(task.id, day);
+      } else {
+        putTask(await setTaskDone(task.id, false));
+      }
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  const complete = async (category: Category, task: Task, day: Ymd) => {
+    const key = leavingKey(category, task.id, day);
+    setLeaving((s) => new Set(s).add(key));
+    try {
+      // 保存と、薄くなるアニメーションの両方を待ってから一覧から外す
+      const [saved] = await Promise.all([
+        category === "routine" ? logRoutine(task.id, day) : setTaskDone(task.id, true),
+        sleep(FADE_MS),
+      ]);
+      if (category === "routine") putLog(saved as RoutineLog);
+      else putTask(saved as Task);
+      pushToast(`「${task.title}」を完了しました`, () => uncomplete(category, task, day));
+    } catch (e) {
+      fail(e);
+    } finally {
+      setLeaving((s) => {
+        const n = new Set(s);
+        n.delete(key);
+        return n;
+      });
+    }
+  };
+
+  // ---- 追加・編集 ----
+  const [editing, setEditing] = useState<EditTarget | null>(null);
+  const closeEditor = useCallback(() => setEditing(null), []);
+
+  const saveTask = async (input: TaskInput, id?: string) => {
+    const t = id ? await updateTask(id, input) : await createTask(input);
+    putTask(t);
+  };
+  const saveEvent = async (input: EventInput, id?: string) => {
+    const e = id ? await updateEvent(id, input) : await createEvent(input);
+    putEvent(e);
+  };
+  const removeEditing = async () => {
+    if (!editing) return;
+    if (editing.mode === "edit-task") {
+      await deleteTask(editing.task.id);
+      dropTask(editing.task.id);
+    } else if (editing.mode === "edit-event") {
+      await deleteEvent(editing.event.id);
+      dropEvent(editing.event.id);
+    }
+  };
+
+  const handlers: DayHandlers = {
+    onAdd: (category) => setEditing({ mode: "create", category, defaultDate: date }),
+    onEditTask: (task) => setEditing({ mode: "edit-task", task }),
+    onEditEvent: (event) => setEditing({ mode: "edit-event", event }),
+    onComplete: (category, task) => complete(category, task, date),
+    onUncomplete: (category, task) => uncomplete(category, task, date),
+  };
+
+  // ---- 移動 ----
+  const move = (dir: 1 | -1) =>
+    setDate((d) => (view === "day" ? addDays(d, dir) : view === "week" ? addDays(d, 7 * dir) : addMonths(d, dir)));
+  const openDay = (day: Ymd) => {
+    setDate(day);
+    setView("day");
+  };
+
+  const label =
+    view === "day"
+      ? date === today
+        ? `今日 ${formatMd(date)}`
+        : formatMd(date)
+      : view === "week"
+        ? `${formatMd(week[0], false)}〜${formatMd(week[6], false)}`
+        : formatYm(date);
+  const showsToday = today >= from && today <= to && (view !== "month" || date.slice(0, 7) === today.slice(0, 7));
+
+  const logout = async () => {
+    await createClient().auth.signOut();
+    router.push("/auth/login");
+    router.refresh();
+  };
+
+  const sections = data ? selectDay(data, date, today) : null;
+
+  return (
+    <div style={colorVars(initialColors)} className="min-h-svh">
+      <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2 px-3 py-2">
+          <h1 className="mr-2 text-base font-bold">スケジュール</h1>
+
+          <div className="flex rounded-lg border p-0.5 text-sm" role="tablist" aria-label="表示の切り替え">
+            {(
+              [
+                ["day", "今日"],
+                ["week", "週"],
+                ["month", "月"],
+              ] as const
+            ).map(([v, l]) => (
+              <button
+                key={v}
+                type="button"
+                role="tab"
+                aria-selected={view === v}
+                onClick={() => {
+                  setView(v);
+                  if (v === "day") setDate(today);
+                }}
+                className={cn(
+                  "h-8 rounded-md px-3",
+                  view === v ? "bg-foreground font-semibold text-background" : "hover:bg-foreground/5",
+                )}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+
+          <div className="ml-auto flex items-center gap-1">
+            {view === "day" && (
+              <div className="mr-1 hidden rounded-lg border p-0.5 md:flex" role="group" aria-label="配置">
+                <button
+                  type="button"
+                  onClick={() => changeLayout("grid")}
+                  aria-pressed={layout === "grid"}
+                  className={cn("flex h-8 items-center gap-1 rounded-md px-2 text-sm", layout === "grid" ? "bg-foreground text-background" : "hover:bg-foreground/5")}
+                >
+                  <Grid2x2 className="h-4 w-4" />
+                  2×2
+                </button>
+                <button
+                  type="button"
+                  onClick={() => changeLayout("columns")}
+                  aria-pressed={layout === "columns"}
+                  className={cn("flex h-8 items-center gap-1 rounded-md px-2 text-sm", layout === "columns" ? "bg-foreground text-background" : "hover:bg-foreground/5")}
+                >
+                  <Columns4 className="h-4 w-4" />
+                  4列
+                </button>
+              </div>
+            )}
+            <Link href="/settings" className="grid h-9 w-9 place-items-center rounded-md hover:bg-foreground/5" aria-label="設定">
+              <Settings className="h-5 w-5" />
+            </Link>
+            <button type="button" onClick={logout} className="grid h-9 w-9 place-items-center rounded-md hover:bg-foreground/5" aria-label="ログアウト">
+              <LogOut className="h-5 w-5" />
+            </button>
+          </div>
+
+          <div className="flex w-full items-center gap-1">
+            <button type="button" onClick={() => move(-1)} className="grid h-9 w-9 place-items-center rounded-md hover:bg-foreground/5" aria-label="前へ">
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <button type="button" onClick={() => move(1)} className="grid h-9 w-9 place-items-center rounded-md hover:bg-foreground/5" aria-label="次へ">
+              <ChevronRight className="h-5 w-5" />
+            </button>
+            <span className="ml-1 font-semibold">{label}</span>
+            {!showsToday && (
+              <button type="button" onClick={() => setDate(today)} className="ml-2 h-8 rounded-md border px-2 text-xs hover:bg-foreground/5">
+                今日に戻る
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-7xl px-3 pb-24 pt-3 md:pb-8">
+        {error && (
+          <div className="mb-3 flex items-start gap-2 rounded-md border border-[color:var(--c-overdue)] p-3 text-sm text-[color:var(--c-overdue)]">
+            <span className="flex-1">{error}</span>
+            <button type="button" onClick={() => setError(null)} className="underline">
+              閉じる
+            </button>
+          </div>
+        )}
+
+        {!data ? (
+          !error && <p className="py-10 text-center text-sm text-muted-foreground">読み込み中…</p>
+        ) : view === "day" && sections ? (
+          <DayView
+            sections={sections}
+            day={date}
+            today={today}
+            now={now}
+            layout={layout}
+            mobileTab={mobileTab}
+            leaving={leaving}
+            handlers={handlers}
+          />
+        ) : view === "week" ? (
+          <WeekView
+            days={week}
+            data={data}
+            today={today}
+            now={now}
+            onOpenDay={openDay}
+            onEditTask={handlers.onEditTask}
+            onEditEvent={handlers.onEditEvent}
+          />
+        ) : (
+          <MonthView weeks={grid} month={date} data={data} today={today} now={now} onOpenDay={openDay} />
+        )}
+      </main>
+
+      {/* スマホの下部タブ（今日の表示のときだけ） */}
+      {view === "day" && (
+        <nav
+          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t bg-background md:hidden"
+          style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+          aria-label="区分"
+        >
+          {(["today", "event", "routine", "deadline"] as Category[]).map((c) => {
+            const count = !sections ? 0 : c === "event" ? sections.event.length : sections[c].active.length;
+            const active = mobileTab === c;
+            return (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setMobileTab(c)}
+                aria-current={active}
+                className={cn("flex h-14 flex-col items-center justify-center gap-0.5 border-t-[3px] text-xs", active ? "font-semibold" : "border-transparent text-muted-foreground")}
+                style={active ? { borderTopColor: cssVar(c) } : undefined}
+              >
+                <span className="flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-full" style={{ background: cssVar(c) }} />
+                  {TAB_LABELS[c]}
+                </span>
+                <span className="tabular-nums">{count}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
+
+      <Toasts toasts={toasts} onDismiss={dismissToast} />
+
+      {editing && (
+        <Editor
+          key={JSON.stringify(editing)}
+          target={editing}
+          today={today}
+          now={now}
+          onClose={closeEditor}
+          onSaveTask={saveTask}
+          onSaveEvent={saveEvent}
+          onDelete={removeEditing}
+        />
+      )}
+    </div>
+  );
+}
