@@ -24,6 +24,7 @@ Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Aut
 - 未完了の今日のタスクは翌日に繰り越す（do_date が今日以前かつ未完了を表示）
 - 締め切りは「終日」か「時刻指定」。近い順に並べる。期限切れは赤: 終日は due_date の翌日0時から、時刻指定はその時刻を過ぎたら。今日が締め切りなら期限切れにしない
 - 予定はGoogleカレンダーのように「終日」か「開始〜終了の日時」を選ぶ。複数日にまたがってよく、またがる日すべてに表示する
+- 「いつかやる」は日付の決まっていないタスク。PCは右側に開閉できる欄（開閉は localStorage に保存）、スマホは下部タブの5つ目。「今日やる」で今日のタスクへ、日付を決めるときは「この日にやる」（today）か「この日までにやる」（deadline）を選んで移す。移したときも「元に戻す」を出す
 - 画面の文言は日本語
 
 ## 開発のルール
@@ -46,7 +47,7 @@ Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Aut
 ## データモデル
 | テーブル | 主な列 | 役割 |
 |---|---|---|
-| tasks | id, user_id, title, memo, kind（today / routine / deadline）, weekdays（int[]）, do_date（date）, due_date（date）, due_time（time、空なら終日）, done, done_at, created_at | 今日のタスク・定期タスク・締め切り |
+| tasks | id, user_id, title, memo, kind（today / routine / deadline / someday）, weekdays（int[]）, do_date（date）, due_date（date）, due_time（time、空なら終日）, done, done_at, created_at | 今日のタスク・定期タスク・締め切り・いつかやる |
 | routine_logs | id, task_id, user_id, done_on（date） | 定期タスクをその日に終えた記録（task_id + done_on で一意） |
 | events | id, user_id, title, memo, all_day（bool）, start_date, end_date（date、終日用）, start_at, end_at（timestamptz、時間指定用） | 予定 |
 | user_settings | user_id（主キー）, colors（jsonb）, updated_at | 区分ごとの色 |
@@ -58,6 +59,7 @@ colors の例: `{"today":"#8b5cf6","event":"#22c55e","routine":"#f97316","deadli
 - 今日の予定: 終日なら start_date <= 今日 <= end_date、時間指定なら start_at〜end_at が今日にかかるもの
 - 定期タスク: kind = routine、weekdays に今日の曜日を含み、今日の routine_logs がない
 - 締め切り: kind = deadline、done = false、due_date → due_time 昇順（終日はその日の最後）
+- いつかやる: kind = someday、done = false（日付なし。日・週・月のどの表示にも出さない）
 
 ## 進捗
 フェーズ1（MVP）実装済み・動作確認待ち（Supabase接続での確認はユーザーが行う）

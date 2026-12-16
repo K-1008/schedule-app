@@ -85,3 +85,21 @@ test("曜日の表示", () => {
   assert.equal(weekdaysLabel([5, 1, 3]), "月・水・金");
   assert.equal(weekdaysLabel([0]), "日");
 });
+
+test("いつかやる: 日・週・月の区分には出ず、専用の一覧にだけ出る", async () => {
+  const { selectSomeday } = await import("./schedule.ts");
+  const data: ScheduleData = {
+    tasks: [
+      task({ id: "s1", kind: "someday" }),
+      task({ id: "s2", kind: "someday", done: true, done_at: "2026-12-16T03:00:00Z" }),
+      task({ id: "s3", kind: "someday", done: true, done_at: "2026-12-10T03:00:00Z" }),
+    ],
+    logs: [],
+    events: [],
+  };
+  const s = selectDay(data, TODAY, TODAY);
+  assert.equal(s.today.active.length + s.today.done.length + s.routine.active.length + s.deadline.active.length, 0);
+  const sd = selectSomeday(data, TODAY);
+  assert.deepEqual(sd.active.map((t) => t.id), ["s1"]);
+  assert.deepEqual(sd.done.map((t) => t.id), ["s2"]);
+});

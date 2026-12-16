@@ -10,7 +10,7 @@
 
 1. `npm install`
 2. `.env.example` を `.env.local` にコピーし、Supabase の URL と Publishable キーを入れる
-3. Supabase の SQL Editor で `supabase/migrations/` の SQL を古い順に実行する
+3. Supabase の SQL Editor で `supabase/migrations/` の SQL をファイル名の古い順に1つずつ実行する
 4. `npm run dev` で起動し、http://localhost:3000 を開く
 
 テスト（日付計算と4区分の取り出し）: `npm test`

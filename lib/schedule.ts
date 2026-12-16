@@ -138,3 +138,15 @@ export function weekdaysLabel(weekdays: number[]): string {
   // 月曜始まりで並べる
   return [1, 2, 3, 4, 5, 6, 0].filter((d) => set.has(d)).map((d) => labels[d]).join("・");
 }
+
+/**
+ * 「いつかやる」: 日付のないタスク。日・週・月の表示には出ない。
+ * 未完了はすべて（古い順）、完了済みは今日完了したもの。
+ */
+export function selectSomeday(data: ScheduleData, today: Ymd): Split<Task> {
+  const someday = data.tasks.filter((t) => t.kind === "someday");
+  return {
+    active: someday.filter((t) => !t.done).sort(byCreated),
+    done: someday.filter((t) => doneOn(t) === today).sort(byCreated),
+  };
+}

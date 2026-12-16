@@ -18,6 +18,7 @@ const TYPE_LABELS: Record<Category, string> = {
   event: "予定",
   routine: "定期タスク",
   deadline: "締め切り",
+  someday: "いつかやる",
 };
 
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -236,7 +237,7 @@ export function Editor({
       ? CATEGORIES
       : target.mode === "edit-event"
         ? ["event"]
-        : ["today", "routine", "deadline"];
+        : ["today", "routine", "deadline", "someday"];
 
   return (
     <div
@@ -289,6 +290,12 @@ export function Editor({
               required
             />
           </label>
+
+          {f.category === "someday" && (
+            <p className="text-sm text-muted-foreground">
+              日付を決めずに溜めておきます。日・週・月の表示には出ません。決まったら「今日やる」か日付のボタンで移せます。
+            </p>
+          )}
 
           {f.category === "today" && (
             <label className="grid gap-1.5 text-sm">

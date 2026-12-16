@@ -1,17 +1,18 @@
 import type { Ymd } from "./date";
 
-export type TaskKind = "today" | "routine" | "deadline";
+export type TaskKind = "today" | "routine" | "deadline" | "someday";
 
-/** 画面の4区分 */
-export type Category = "today" | "event" | "routine" | "deadline";
+/** 画面の区分（4区分 + 日付なしの「いつかやる」） */
+export type Category = "today" | "event" | "routine" | "deadline" | "someday";
 
-export const CATEGORIES: Category[] = ["today", "event", "routine", "deadline"];
+export const CATEGORIES: Category[] = ["today", "event", "routine", "deadline", "someday"];
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   today: "今日のタスク",
   event: "今日の予定",
   routine: "定期タスク",
   deadline: "締め切り",
+  someday: "いつかやる",
 };
 
 /** 「今日」以外の日を見ているときの見出し */
@@ -20,6 +21,7 @@ export const CATEGORY_LABELS_FOR_DAY: Record<Category, string> = {
   event: "予定",
   routine: "定期タスク",
   deadline: "締め切り",
+  someday: "いつかやる",
 };
 
 export type Task = {

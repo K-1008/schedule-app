@@ -1,12 +1,13 @@
 import type { CSSProperties } from "react";
 import type { Category, Colors } from "./types";
 
-/** 初期色: 今日のタスク紫・今日の予定緑・定期タスクオレンジ・締め切り青 */
+/** 初期色: 今日のタスク紫・今日の予定緑・定期タスクオレンジ・締め切り青・いつかやるグレー */
 export const DEFAULT_COLORS: Colors = {
   today: "#8b5cf6",
   event: "#22c55e",
   routine: "#f97316",
   deadline: "#3b82f6",
+  someday: "#64748b",
 };
 
 /** 期限切れ専用の赤（区分の色には使わない） */
@@ -54,6 +55,7 @@ export function colorVars(colors: Colors): CSSProperties {
     "--c-event": colors.event,
     "--c-routine": colors.routine,
     "--c-deadline": colors.deadline,
+    "--c-someday": colors.someday,
     "--c-overdue": OVERDUE_COLOR,
   } as CSSProperties;
 }

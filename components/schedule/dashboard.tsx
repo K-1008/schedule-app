@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Columns4, Grid2x2, LogOut, Settings } from "lucide-react";
+import { ChevronLeft, ChevronRight, Columns4, Grid2x2, Inbox, LogOut, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { colorVars, cssVar } from "@/lib/colors";
 import {
@@ -30,7 +30,7 @@ import {
   type EventInput,
   type TaskInput,
 } from "@/lib/data";
-import { selectDay, type ScheduleData } from "@/lib/schedule";
+import { selectDay, selectSomeday, type ScheduleData } from "@/lib/schedule";
 import { createClient } from "@/lib/supabase/client";
 import type { Category, Colors, RoutineLog, ScheduleEvent, Task } from "@/lib/types";
 import { DayView, leavingKey, type DayHandlers, type Layout } from "./day-view";
@@ -38,10 +38,12 @@ import { WeekView } from "./week-view";
 import { MonthView } from "./month-view";
 import { Editor, type EditTarget } from "./editor";
 import { Toasts, type Toast } from "./toasts";
+import { SomedayPanel, type ScheduleMode } from "./someday-panel";
 
 type View = "day" | "week" | "month";
 
 const LAYOUT_KEY = "schedule.layout";
+const SOMEDAY_OPEN_KEY = "schedule.somedayOpen";
 const FADE_MS = 350;
 
 const TAB_LABELS: Record<Category, string> = {
@@ -49,6 +51,7 @@ const TAB_LABELS: Record<Category, string> = {
   event: "予定",
   routine: "定期",
   deadline: "締切",
+  someday: "いつか",
 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -92,6 +95,18 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
   };
 
   const [mobileTab, setMobileTab] = useState<Category>("today");
+
+  // ---- PCの「いつかやる」欄の開閉もブラウザに保存 ----
+  const [somedayOpen, setSomedayOpen] = useState(true);
+  useEffect(() => {
+    const saved = window.localStorage.getItem(SOMEDAY_OPEN_KEY);
+    if (saved === "0") setSomedayOpen(false);
+  }, []);
+  const toggleSomeday = () =>
+    setSomedayOpen((o) => {
+      window.localStorage.setItem(SOMEDAY_OPEN_KEY, o ? "0" : "1");
+      return !o;
+    });
 
   // ---- 表示期間とデータ ----
   const week = useMemo(() => weekDays(date), [date]);
@@ -208,6 +223,42 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
     }
   };
 
+  // ---- 「いつかやる」から日付を決めて出す ----
+  const BACK_TO_SOMEDAY: Partial<TaskInput> = { kind: "someday", do_date: null, due_date: null, due_time: null };
+  const moveFromSomeday = async (task: Task, patch: Partial<TaskInput>, message: string) => {
+    const key = leavingKey("someday", task.id, today);
+    setLeaving((s) => new Set(s).add(key));
+    try {
+      const [saved] = await Promise.all([updateTask(task.id, patch), sleep(FADE_MS)]);
+      putTask(saved);
+      pushToast(message, async () => {
+        try {
+          putTask(await updateTask(task.id, BACK_TO_SOMEDAY));
+        } catch (e) {
+          fail(e);
+        }
+      });
+    } catch (e) {
+      fail(e);
+    } finally {
+      setLeaving((s) => {
+        const n = new Set(s);
+        n.delete(key);
+        return n;
+      });
+    }
+  };
+  const doToday = (task: Task) =>
+    moveFromSomeday(task, { kind: "today", do_date: today }, `「${task.title}」を今日のタスクに移しました`);
+  const scheduleSomeday = (task: Task, mode: ScheduleMode, day: Ymd, time: string | null) =>
+    mode === "do"
+      ? moveFromSomeday(task, { kind: "today", do_date: day }, `「${task.title}」を${formatMd(day)}にやるタスクにしました`)
+      : moveFromSomeday(
+          task,
+          { kind: "deadline", due_date: day, due_time: time ? `${time}:00` : null },
+          `「${task.title}」を${formatMd(day)}までの締め切りにしました`,
+        );
+
   // ---- 追加・編集 ----
   const [editing, setEditing] = useState<EditTarget | null>(null);
   const closeEditor = useCallback(() => setEditing(null), []);
@@ -264,6 +315,22 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
   };
 
   const sections = data ? selectDay(data, date, today) : null;
+  const someday = data ? selectSomeday(data, today) : null;
+  const somedayPanel = (className?: string) =>
+    someday && (
+      <SomedayPanel
+        tasks={someday}
+        today={today}
+        leaving={leaving}
+        className={className}
+        onAdd={() => setEditing({ mode: "create", category: "someday", defaultDate: today })}
+        onEdit={handlers.onEditTask}
+        onComplete={(t) => complete("someday", t, today)}
+        onUncomplete={(t) => uncomplete("someday", t, today)}
+        onDoToday={doToday}
+        onSchedule={scheduleSomeday}
+      />
+    );
 
   return (
     <div style={colorVars(initialColors)} className="min-h-svh">
@@ -321,6 +388,20 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
                 </button>
               </div>
             )}
+            <button
+              type="button"
+              onClick={toggleSomeday}
+              aria-pressed={somedayOpen}
+              className={cn(
+                "mr-1 hidden h-9 items-center gap-1 rounded-lg border px-2 text-sm md:flex",
+                somedayOpen ? "bg-foreground text-background" : "hover:bg-foreground/5",
+              )}
+              title="日付の決まっていないタスクの欄を開く・閉じる"
+            >
+              <Inbox className="h-4 w-4" />
+              いつかやる
+              <span className="tabular-nums">{someday?.active.length ?? 0}</span>
+            </button>
             <Link href="/settings" className="grid h-9 w-9 place-items-center rounded-md hover:bg-foreground/5" aria-label="設定">
               <Settings className="h-5 w-5" />
             </Link>
@@ -356,6 +437,10 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
           </div>
         )}
 
+        <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+        {/* スマホで「いつか」タブを選んだとき */}
+        {view === "day" && mobileTab === "someday" && somedayPanel("flex md:hidden")}
         {!data ? (
           !error && <p className="py-10 text-center text-sm text-muted-foreground">読み込み中…</p>
         ) : view === "day" && sections ? (
@@ -382,17 +467,27 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
         ) : (
           <MonthView weeks={grid} month={date} data={data} today={today} now={now} onOpenDay={openDay} />
         )}
+        </div>
+        {/* PCの「いつかやる」欄（どの表示でも横に出す） */}
+        {somedayOpen && <aside className="sticky top-28 hidden w-80 shrink-0 md:block">{somedayPanel()}</aside>}
+        </div>
       </main>
 
       {/* スマホの下部タブ（今日の表示のときだけ） */}
       {view === "day" && (
         <nav
-          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t bg-background md:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-background md:hidden"
           style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
           aria-label="区分"
         >
-          {(["today", "event", "routine", "deadline"] as Category[]).map((c) => {
-            const count = !sections ? 0 : c === "event" ? sections.event.length : sections[c].active.length;
+          {(["today", "event", "routine", "deadline", "someday"] as Category[]).map((c) => {
+            const count = !sections || !someday
+              ? 0
+              : c === "event"
+                ? sections.event.length
+                : c === "someday"
+                  ? someday.active.length
+                  : sections[c].active.length;
             const active = mobileTab === c;
             return (
               <button
