@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { cssVar, OVERDUE_COLOR } from "@/lib/colors";
 import { formatMd, type Ymd } from "@/lib/date";
@@ -16,6 +17,8 @@ export type DayHandlers = {
   onEditEvent: (event: ScheduleEvent) => void;
   onComplete: (category: Category, task: Task) => void;
   onUncomplete: (category: Category, task: Task) => void;
+  /** 今日のタスクを翌日に回す */
+  onPostpone: (task: Task) => void;
 };
 
 export function leavingKey(category: Category, taskId: string, day: Ymd): string {
@@ -65,6 +68,20 @@ export function DayView({
           accent={info?.overdue ? OVERDUE_COLOR : undefined}
           done={done}
           onEdit={() => handlers.onEditTask(t)}
+          action={
+            category === "today" && !done ? (
+              <button
+                type="button"
+                onClick={() => handlers.onPostpone(t)}
+                className="-my-1 inline-flex h-8 shrink-0 items-center gap-0.5 rounded px-1.5 text-xs text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+                aria-label={`「${t.title}」を明日に回す`}
+                title="翌日に回す"
+              >
+                明日へ
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            ) : undefined
+          }
           check={
             <CheckCircle
               checked={done}

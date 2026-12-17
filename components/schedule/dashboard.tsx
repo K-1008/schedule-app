@@ -261,17 +261,22 @@ export function Dashboard({
     }
   };
 
-  // ---- 「いつかやる」から日付を決めて出す ----
-  const BACK_TO_SOMEDAY: Partial<TaskInput> = { kind: "someday", do_date: null, due_date: null, due_time: null };
-  const moveFromSomeday = async (task: Task, patch: Partial<TaskInput>, message: string) => {
-    const key = leavingKey("someday", task.id, today);
+  // ---- タスクを別の区分・日付へ移す（薄くして消し、「元に戻す」を出す） ----
+  const moveTask = async (
+    task: Task,
+    src: { category: Category; day: Ymd },
+    patch: Partial<TaskInput>,
+    undoPatch: Partial<TaskInput>,
+    message: string,
+  ) => {
+    const key = leavingKey(src.category, task.id, src.day);
     setLeaving((s) => new Set(s).add(key));
     try {
       const [saved] = await Promise.all([updateTask(task.id, patch), sleep(FADE_MS)]);
       putTask(saved);
       pushToast(message, async () => {
         try {
-          putTask(await updateTask(task.id, BACK_TO_SOMEDAY));
+          putTask(await updateTask(task.id, undoPatch));
         } catch (e) {
           fail(e);
         }
@@ -286,6 +291,22 @@ export function Dashboard({
       });
     }
   };
+  // ---- 「明日へ」: 表示している日の翌日に回す ----
+  const postpone = (task: Task, day: Ymd) => {
+    const next = addDays(day, 1);
+    return moveTask(
+      task,
+      { category: "today", day },
+      { do_date: next },
+      { do_date: task.do_date },
+      `「${task.title}」を${formatMd(next)}に回しました`,
+    );
+  };
+
+  // ---- 「いつかやる」から日付を決めて出す ----
+  const BACK_TO_SOMEDAY: Partial<TaskInput> = { kind: "someday", do_date: null, due_date: null, due_time: null };
+  const moveFromSomeday = (task: Task, patch: Partial<TaskInput>, message: string) =>
+    moveTask(task, { category: "someday", day: today }, patch, BACK_TO_SOMEDAY, message);
   const doToday = (task: Task) =>
     moveFromSomeday(task, { kind: "today", do_date: today }, `「${task.title}」を今日のタスクに移しました`);
   const scheduleSomeday = (task: Task, mode: ScheduleMode, day: Ymd, time: string | null) =>
@@ -326,6 +347,7 @@ export function Dashboard({
     onEditEvent: (event) => setEditing({ mode: "edit-event", event }),
     onComplete: (category, task) => complete(category, task, date),
     onUncomplete: (category, task) => uncomplete(category, task, date),
+    onPostpone: (task) => postpone(task, date),
   };
 
   // ---- 移動 ----

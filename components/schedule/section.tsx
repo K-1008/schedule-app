@@ -116,6 +116,7 @@ export function ItemRow({
   done,
   onEdit,
   accent,
+  action,
 }: {
   leaving?: boolean;
   check?: React.ReactNode;
@@ -125,11 +126,13 @@ export function ItemRow({
   done?: boolean;
   onEdit: () => void;
   accent?: string;
+  /** 行の右端に置くボタン（PCはマウスを乗せたときだけ見える） */
+  action?: React.ReactNode;
 }) {
   return (
     <li
       className={cn(
-        "flex items-start gap-3 px-3 py-2.5 transition-[opacity,transform] duration-300",
+        "group flex items-start gap-3 px-3 py-2.5 transition-[opacity,transform] duration-300",
         leaving && "pointer-events-none -translate-x-2 opacity-0",
       )}
       style={accent ? { boxShadow: `inset 3px 0 0 ${accent}` } : undefined}
@@ -141,6 +144,7 @@ export function ItemRow({
         </div>
         {sub && <div className={cn("mt-0.5 text-xs text-muted-foreground", subClassName)}>{sub}</div>}
       </button>
+      {action}
     </li>
   );
 }
