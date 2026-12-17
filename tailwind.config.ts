@@ -13,6 +13,7 @@ export default {
     extend: {
       colors: {
         background: "hsl(var(--background))",
+        board: "hsl(var(--board))",
         foreground: "hsl(var(--foreground))",
         card: {
           DEFAULT: "hsl(var(--card))",
@@ -52,6 +53,9 @@ export default {
           "4": "hsl(var(--chart-4))",
           "5": "hsl(var(--chart-5))",
         },
+      },
+      fontFamily: {
+        sans: ["var(--font-zen-maru)", "system-ui", "sans-serif"],
       },
       borderRadius: {
         lg: "var(--radius)",

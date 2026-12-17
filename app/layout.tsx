@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist } from "next/font/google";
+import { Zen_Maru_Gothic } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import "./globals.css";
 
@@ -13,10 +13,13 @@ export const metadata: Metadata = {
   description: "今日のタスク・予定・定期タスク・締め切りを1画面で見るスケジュール管理アプリ",
 };
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// 付箋に手書きのやわらかさを出す丸ゴシック（日本語も含めて1書体で通す）
+const zenMaru = Zen_Maru_Gothic({
+  variable: "--font-zen-maru",
+  weight: ["400", "500", "700"],
   display: "swap",
   subsets: ["latin"],
+  preload: false,
 });
 
 export default function RootLayout({
@@ -26,7 +29,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ja" suppressHydrationWarning>
-      <body className={`${geistSans.className} antialiased`}>
+      <body className={`${zenMaru.variable} font-sans antialiased`}>
         <ThemeProvider
           attribute="class"
           defaultTheme="system"

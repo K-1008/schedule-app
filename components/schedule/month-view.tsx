@@ -18,14 +18,14 @@ function MonthItem({ item, index }: { item: Item; index: number }) {
   return (
     <span
       className={cn(
-        "w-full min-w-0 items-center gap-1 rounded-sm px-0.5 text-[10px] leading-tight sm:text-xs",
+        "note w-full min-w-0 items-center gap-1 px-1 py-px text-[10px] leading-tight shadow-none sm:text-xs",
         index >= MAX_MOBILE ? "hidden sm:flex" : "flex",
       )}
+      style={{ "--note-color": item.color } as React.CSSProperties}
       title={`${item.time} ${item.title}`}
     >
-      <span className="h-3 w-[3px] shrink-0 rounded-full" style={{ background: item.color }} />
       {item.time && (
-        <span className="hidden shrink-0 tabular-nums text-muted-foreground sm:inline">{item.time}</span>
+        <span className="note-ink hidden shrink-0 font-medium tabular-nums sm:inline">{item.time}</span>
       )}
       <span className="truncate">{item.title}</span>
     </span>
@@ -58,7 +58,7 @@ export function MonthView({
 }) {
   const ym = month.slice(0, 7);
   return (
-    <div className="overflow-hidden rounded-lg border bg-card">
+    <div className="overflow-hidden rounded-sm bg-card shadow-[var(--note-shadow)]">
       <div className="grid grid-cols-7 border-b text-center text-xs text-muted-foreground">
         {HEAD.map((wd) => (
           <div
@@ -95,7 +95,7 @@ export function MonthView({
               type="button"
               onClick={() => onOpenDay(day)}
               className={cn(
-                "flex min-h-[5.5rem] min-w-0 flex-col items-start gap-0.5 border-b border-r p-1 text-left hover:bg-foreground/5 sm:min-h-[7.5rem] sm:p-1.5",
+                "flex min-h-[5.5rem] min-w-0 flex-col items-start gap-[3px] border-b border-r p-1 text-left hover:bg-foreground/[0.04] sm:min-h-[7.5rem] sm:p-1.5",
                 i % 7 === 6 && "border-r-0",
                 !inMonth && "bg-foreground/[0.03] text-muted-foreground",
               )}
@@ -103,8 +103,8 @@ export function MonthView({
             >
               <span
                 className={cn(
-                  "mb-0.5 grid h-6 w-6 place-items-center rounded-full text-sm tabular-nums",
-                  isToday && "bg-foreground font-semibold text-background",
+                  "mb-0.5 grid h-6 min-w-6 place-items-center rounded-sm px-1 text-sm font-medium tabular-nums",
+                  isToday && "bg-foreground font-bold text-background",
                 )}
               >
                 {Number(day.slice(8))}

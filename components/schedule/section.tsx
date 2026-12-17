@@ -5,9 +5,17 @@ import { cn } from "@/lib/utils";
 import { cssVar } from "@/lib/colors";
 import type { Category } from "@/lib/types";
 
-/** 区分の色を少し文字色寄りにした見出し色（明るい色でも読めるように） */
-export function headingColor(category: Category): string {
-  return `color-mix(in srgb, ${cssVar(category)} 70%, hsl(var(--foreground)))`;
+/** 付箋の中の補足を並べる（区切り記号を使わず、すき間で分ける） */
+export function Meta({ parts }: { parts: React.ReactNode[] }) {
+  const shown = parts.filter((p) => p !== null && p !== undefined && p !== false && p !== "");
+  if (shown.length === 0) return null;
+  return (
+    <span className="flex flex-wrap gap-x-3">
+      {shown.map((p, i) => (
+        <span key={i}>{p}</span>
+      ))}
+    </span>
+  );
 }
 
 export function Section({
@@ -33,29 +41,19 @@ export function Section({
   done?: React.ReactNode;
   doneCount?: number;
 }) {
-  const color = cssVar(category);
   return (
     <section
-      className={cn(
-        "flex min-h-[12rem] flex-col overflow-hidden rounded-lg border border-l-4 bg-card",
-        className,
-      )}
-      style={{ borderLeftColor: color }}
+      className={cn("note flex min-h-[12rem] flex-col", className)}
+      style={{ "--note-color": cssVar(category) } as React.CSSProperties}
       aria-label={title}
     >
-      <header
-        className="flex items-center gap-2 px-3 py-2"
-        style={{ background: `color-mix(in srgb, ${color} 12%, transparent)` }}
-      >
-        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} />
-        <h2 className="font-semibold" style={{ color: headingColor(category) }}>
-          {title}
-        </h2>
-        <span className="text-xs text-muted-foreground">{count}件</span>
+      <header className="flex items-baseline gap-2 px-4 pb-1 pt-3">
+        <h2 className="note-ink text-[1.05rem] font-bold">{title}</h2>
+        <span className="note-ink text-sm tabular-nums opacity-80">{count}</span>
         <button
           type="button"
           onClick={onAdd}
-          className="ml-auto inline-flex h-9 items-center gap-1 rounded-md px-2 text-sm hover:bg-foreground/5"
+          className="note-ink -my-1 ml-auto inline-flex h-9 items-center gap-1 rounded px-2 text-sm font-medium hover:bg-black/5 dark:hover:bg-white/10"
           aria-label={`${title}を追加`}
         >
           <Plus className="h-4 w-4" />
@@ -63,16 +61,16 @@ export function Section({
         </button>
       </header>
       {isEmpty ? (
-        <p className="px-3 py-6 text-center text-sm text-muted-foreground">{emptyText}</p>
+        <p className="px-4 py-6 text-sm text-muted-foreground">{emptyText}</p>
       ) : (
-        <ul className="divide-y">{children}</ul>
+        <ul className="note-rule px-1">{children}</ul>
       )}
       {doneCount > 0 && (
-        <details className="mt-auto border-t text-sm">
-          <summary className="cursor-pointer select-none px-3 py-2 text-muted-foreground hover:bg-foreground/5">
+        <details className="mt-auto px-1 pb-1 text-sm">
+          <summary className="cursor-pointer select-none rounded px-3 py-2 text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10">
             完了済み（{doneCount}）
           </summary>
-          <ul className="divide-y">{done}</ul>
+          <ul className="note-rule">{done}</ul>
         </details>
       )}
     </section>
@@ -100,7 +98,7 @@ export function CheckCircle({
       className="-m-2 shrink-0 p-2"
     >
       <span
-        className="grid h-5 w-5 place-items-center rounded-full border-2 transition-colors"
+        className="grid h-5 w-5 place-items-center rounded-[4px] border-2 bg-[var(--note-base)] transition-colors"
         style={{ borderColor: color, background: checked ? color : undefined }}
       >
         {checked && <Check className="h-3 w-3 text-white" strokeWidth={3} />}
@@ -131,7 +129,7 @@ export function ItemRow({
   return (
     <li
       className={cn(
-        "flex items-start gap-3 px-3 py-2.5 transition-all duration-300",
+        "flex items-start gap-3 px-3 py-2.5 transition-[opacity,transform] duration-300",
         leaving && "pointer-events-none -translate-x-2 opacity-0",
       )}
       style={accent ? { boxShadow: `inset 3px 0 0 ${accent}` } : undefined}

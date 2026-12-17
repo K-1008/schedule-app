@@ -13,6 +13,8 @@ import {
   formatYm,
   monthGrid,
   todayJst,
+  weekdayOf,
+  WEEKDAY_LABELS,
   weekDays,
   type Ymd,
 } from "@/lib/date";
@@ -327,7 +329,7 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
     <button
       type="button"
       onClick={() => setSomedayOpen(false)}
-      className="mb-1 ml-auto flex h-8 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground hover:bg-foreground/5"
+      className="mb-2 ml-auto flex h-8 items-center gap-1 rounded px-2 text-xs text-muted-foreground hover:bg-foreground/5"
       aria-label="いつかやるを折りたたむ"
     >
       折りたたむ
@@ -352,11 +354,11 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
 
   return (
     <div style={colorVars(initialColors)} className="min-h-svh">
-      <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur">
+      <header className="sticky top-0 z-30 bg-board/90 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2 px-3 py-2">
           <h1 className="mr-2 text-base font-bold">スケジュール</h1>
 
-          <div className="flex rounded-lg border p-0.5 text-sm" role="tablist" aria-label="表示の切り替え">
+          <div className="flex rounded-md bg-foreground/[0.07] p-0.5 text-sm" role="tablist" aria-label="表示の切り替え">
             {(
               [
                 ["day", "今日"],
@@ -375,8 +377,8 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
                   if (v === "day") setDate(today);
                 }}
                 className={cn(
-                  "h-8 rounded-md px-3",
-                  view === v ? "bg-foreground font-semibold text-background" : "hover:bg-foreground/5",
+                  "h-8 rounded px-3.5",
+                  view === v ? "bg-background font-semibold shadow-sm" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {l}
@@ -386,12 +388,12 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
 
           <div className="ml-auto flex items-center gap-1">
             {view === "day" && (
-              <div className="mr-1 hidden rounded-lg border p-0.5 md:flex" role="group" aria-label="配置">
+              <div className="mr-1 hidden rounded-md bg-foreground/[0.07] p-0.5 md:flex" role="group" aria-label="配置">
                 <button
                   type="button"
                   onClick={() => changeLayout("grid")}
                   aria-pressed={layout === "grid"}
-                  className={cn("flex h-8 items-center gap-1 rounded-md px-2 text-sm", layout === "grid" ? "bg-foreground text-background" : "hover:bg-foreground/5")}
+                  className={cn("flex h-8 items-center gap-1 rounded px-2 text-sm", layout === "grid" ? "bg-background font-semibold shadow-sm" : "text-muted-foreground hover:text-foreground")}
                 >
                   <Grid2x2 className="h-4 w-4" />
                   2×2
@@ -400,7 +402,7 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
                   type="button"
                   onClick={() => changeLayout("columns")}
                   aria-pressed={layout === "columns"}
-                  className={cn("flex h-8 items-center gap-1 rounded-md px-2 text-sm", layout === "columns" ? "bg-foreground text-background" : "hover:bg-foreground/5")}
+                  className={cn("flex h-8 items-center gap-1 rounded px-2 text-sm", layout === "columns" ? "bg-background font-semibold shadow-sm" : "text-muted-foreground hover:text-foreground")}
                 >
                   <Columns4 className="h-4 w-4" />
                   4列
@@ -422,9 +424,22 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
             <button type="button" onClick={() => move(1)} className="grid h-9 w-9 place-items-center rounded-md hover:bg-foreground/5" aria-label="次へ">
               <ChevronRight className="h-5 w-5" />
             </button>
-            <span className="ml-1 font-semibold">{label}</span>
+            {view === "day" ? (
+              <span className="ml-1 flex items-baseline gap-2">
+                <span className="text-sm font-medium text-muted-foreground">
+                  {Number(date.slice(5, 7))}月
+                </span>
+                <span className="text-3xl font-bold leading-none tabular-nums">{Number(date.slice(8))}</span>
+                <span className="font-bold">{WEEKDAY_LABELS[weekdayOf(date)]}曜日</span>
+                {date === today && (
+                  <span className="rounded-sm bg-foreground px-1.5 py-0.5 text-xs font-bold text-background">今日</span>
+                )}
+              </span>
+            ) : (
+              <span className="ml-1 text-lg font-bold">{label}</span>
+            )}
             {!showsToday && (
-              <button type="button" onClick={() => setDate(today)} className="ml-2 h-8 rounded-md border px-2 text-xs hover:bg-foreground/5">
+              <button type="button" onClick={() => setDate(today)} className="ml-2 h-8 rounded bg-background px-2.5 text-xs shadow-sm hover:bg-background/70">
                 今日に戻る
               </button>
             )}
@@ -432,7 +447,7 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-3 pb-24 pt-3 md:pb-8">
+      <main className="mx-auto max-w-7xl px-3 pb-24 pt-3 md:px-5 md:pb-10 md:pt-4">
         {error && (
           <div className="mb-3 flex items-start gap-2 rounded-md border border-[color:var(--c-overdue)] p-3 text-sm text-[color:var(--c-overdue)]">
             <span className="flex-1">{error}</span>
@@ -442,7 +457,7 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
           </div>
         )}
 
-        <div className="flex items-start gap-3">
+        <div className="flex items-start gap-6">
         <div className="min-w-0 flex-1">
         {/* スマホで「いつか」タブを選んだとき */}
         {view === "day" && mobileTab === "someday" && somedayPanel("flex md:hidden")}
@@ -485,7 +500,7 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
 
       {/* 週・月の表示で開いたときは、カレンダーの上に右からかぶせる */}
       {view !== "day" && somedayOverlayOpen && (
-        <aside className="fixed inset-y-0 right-0 z-40 hidden w-80 overflow-y-auto border-l bg-background p-3 shadow-xl md:block">
+        <aside className="fixed inset-y-0 right-0 z-40 hidden w-80 overflow-y-auto bg-board p-4 shadow-[-12px_0_24px_-12px_rgb(0_0_0/0.3)] md:block">
           {collapseButton}
           {somedayPanel()}
         </aside>
@@ -496,11 +511,12 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
         <button
           type="button"
           onClick={() => setSomedayOpen(true)}
-          className="fixed right-0 top-1/2 z-30 hidden -translate-y-1/2 flex-col items-center gap-1.5 rounded-l-lg border border-r-0 bg-background px-1.5 py-3 text-sm shadow-md hover:bg-foreground/5 md:flex"
+          className="note fixed right-0 top-1/2 z-30 hidden -translate-y-1/2 flex-col items-center gap-1.5 !rounded-r-none px-1.5 py-3 text-sm font-medium hover:brightness-95 md:flex"
+          style={{ "--note-color": cssVar("someday") } as React.CSSProperties}
           aria-label={`いつかやるを開く（${someday?.active.length ?? 0}件）`}
           title="日付の決まっていないタスクを開く"
         >
-          <Inbox className="h-4 w-4" style={{ color: cssVar("someday") }} />
+          <Inbox className="note-ink h-4 w-4" />
           <span style={{ writingMode: "vertical-rl" }}>いつかやる</span>
           <span
             className="grid h-5 min-w-5 place-items-center rounded-full px-1 text-xs font-semibold text-white tabular-nums"
@@ -514,7 +530,7 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
       {/* スマホの下部タブ（今日の表示のときだけ） */}
       {view === "day" && (
         <nav
-          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-background md:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 gap-1 bg-board/95 px-1 pt-1 shadow-[0_-6px_12px_-8px_rgb(0_0_0/0.25)] backdrop-blur md:hidden"
           style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
           aria-label="区分"
         >
@@ -533,8 +549,8 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
                 type="button"
                 onClick={() => setMobileTab(c)}
                 aria-current={active}
-                className={cn("flex h-14 flex-col items-center justify-center gap-0.5 border-t-[3px] text-xs", active ? "font-semibold" : "border-transparent text-muted-foreground")}
-                style={active ? { borderTopColor: cssVar(c) } : undefined}
+                className={cn("flex h-14 flex-col items-center justify-center gap-0.5 text-xs", active ? "note note-ink font-bold" : "rounded text-muted-foreground")}
+                style={{ "--note-color": cssVar(c) } as React.CSSProperties}
               >
                 <span className="flex items-center gap-1">
                   <span className="h-2 w-2 rounded-full" style={{ background: cssVar(c) }} />

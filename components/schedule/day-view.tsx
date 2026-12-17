@@ -5,7 +5,7 @@ import { cssVar, OVERDUE_COLOR } from "@/lib/colors";
 import { formatMd, type Ymd } from "@/lib/date";
 import { weekdaysLabel, type DaySections } from "@/lib/schedule";
 import { CATEGORY_LABELS, CATEGORY_LABELS_FOR_DAY, type Category, type ScheduleEvent, type Task } from "@/lib/types";
-import { CheckCircle, ItemRow, Section } from "./section";
+import { CheckCircle, ItemRow, Meta, Section } from "./section";
 import { deadlineInfo, eventTimeLabel } from "./format";
 
 export type Layout = "grid" | "columns";
@@ -51,9 +51,9 @@ export function DayView({
       const color = info?.overdue ? OVERDUE_COLOR : cssVar(category);
       let sub: React.ReactNode = t.memo || null;
       if (category === "today" && t.do_date && t.do_date < day && !done) {
-        sub = `${formatMd(t.do_date, false)}から繰り越し${t.memo ? ` · ${t.memo}` : ""}`;
+        sub = <Meta parts={[`${formatMd(t.do_date, false)}から繰り越し`, t.memo]} />;
       }
-      if (category === "routine") sub = `${weekdaysLabel(t.weekdays)}${t.memo ? ` · ${t.memo}` : ""}`;
+      if (category === "routine") sub = <Meta parts={[weekdaysLabel(t.weekdays), t.memo]} />;
       if (info) sub = info.text;
       return (
         <ItemRow
@@ -102,8 +102,8 @@ export function DayView({
   return (
     <div
       className={cn(
-        "grid grid-cols-1 gap-3",
-        layout === "grid" ? "md:grid-cols-2" : "md:grid-cols-4",
+        "grid grid-cols-1 gap-4",
+        layout === "grid" ? "note-tilt md:grid-cols-2 md:gap-6" : "md:grid-cols-4 md:gap-4",
       )}
     >
       {taskSection("today")}
@@ -121,10 +121,12 @@ export function DayView({
             key={e.id}
             title={e.title}
             sub={
-              <>
-                <span className="font-medium text-foreground/80">{eventTimeLabel(e, day)}</span>
-                {e.memo && ` · ${e.memo}`}
-              </>
+              <Meta
+                parts={[
+                  <span key="t" className="font-medium text-foreground/80">{eventTimeLabel(e, day)}</span>,
+                  e.memo,
+                ]}
+              />
             }
             onEdit={() => handlers.onEditEvent(e)}
             check={

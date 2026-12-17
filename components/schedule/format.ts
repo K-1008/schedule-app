@@ -29,11 +29,11 @@ export function dueTimeText(t: Task): string {
   return t.due_time ? t.due_time.slice(0, 5) : "終日";
 }
 
-/** 締め切りの表示: "12月20日(日) 18:00 · あと4日" */
+/** 締め切りの表示: "12月20日(日) 18:00（あと4日）" */
 export function deadlineInfo(t: Task, today: Ymd, now: Date): { text: string; overdue: boolean } {
   if (!t.due_date) return { text: "", overdue: false };
   const overdue = !t.done && isOverdue(t.due_date, t.due_time, now);
   const days = diffDays(today, t.due_date);
   const rel = overdue ? "期限切れ" : days === 0 ? "今日まで" : days === 1 ? "明日まで" : `あと${days}日`;
-  return { text: `${formatMd(t.due_date)} ${dueTimeText(t)} · ${rel}`, overdue };
+  return { text: `${formatMd(t.due_date)} ${dueTimeText(t)}（${rel}）`, overdue };
 }

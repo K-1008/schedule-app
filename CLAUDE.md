@@ -37,10 +37,19 @@ Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Aut
 - 大きな変更の前は計画を出して確認を取る
 - 通知とMCP連携はフェーズ1では作らない
 
+## デザイン（付箋ボード風）
+- 画面はボード（薄いグレー）に付箋を貼った見た目。区分の欄は `.note`（区分の色を紙に混ぜた色＋少し浮いた影）、色は `--note-color` で渡す
+- 文字は Zen Maru Gothic の1書体。見出しは `.note-ink`（区分の色を濃くした色）
+- 行の区切りは点線（`.note-rule`）。チェックは角丸の四角
+- 週・月の表示は白い紙のカードやカレンダーを貼り、中の予定は小さな付箋ラベル
+- 同じ角丸カードを並べる・色付きの帯ヘッダー・「·」で文言をつなぐ、は使わない
+- 色・影の値は app/globals.css の変数（--board, --note-base, --note-tint, --note-shadow）
+
 ## スキルの使い分け
 - DBのテーブル・列・RLSを変える → `db-change`（あわせて `supabase-postgres-best-practices`）
 - Supabaseの認証・クライアント・エラー調査 → `supabase`
 - Reactコンポーネントやデータ取得を書く・直す → `vercel-react-best-practices`
+- 見た目（色・文字・余白・レイアウト）を決める・変える → `frontend-design`
 - Next.jsのAPIや書き方に迷う → `node_modules/next/dist/docs/`（AGENTS.md）
 - pushの前 → 組み込みの `/code-review` と `/security-review`
 - フェーズの終わり → `/phase-done`（人が打ったときだけ動く）

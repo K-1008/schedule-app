@@ -246,7 +246,7 @@ export function Editor({
     >
       <form
         onSubmit={submit}
-        className="max-h-[92svh] w-full overflow-y-auto rounded-t-2xl bg-background p-4 shadow-xl md:max-w-lg md:rounded-2xl"
+        className="max-h-[92svh] w-full overflow-y-auto rounded-t-lg bg-background p-5 shadow-xl md:max-w-lg md:rounded-md"
         style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
         role="dialog"
         aria-modal="true"

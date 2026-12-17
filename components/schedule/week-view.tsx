@@ -27,11 +27,11 @@ function Chip({
       type="button"
       onClick={onClick}
       className={cn(
-        "w-full rounded border-l-[3px] bg-foreground/[0.04] px-1.5 py-1 text-left hover:bg-foreground/[0.08]",
+        "note w-full px-1.5 py-1 text-left shadow-none hover:brightness-95",
         small ? "text-[11px]" : "text-xs",
         done && "opacity-50",
       )}
-      style={{ borderLeftColor: color }}
+      style={{ "--note-color": color } as React.CSSProperties}
     >
       {label && <span className="mr-1 tabular-nums text-muted-foreground">{label}</span>}
       <span className={cn("break-words", done && "line-through")}>{title}</span>
@@ -58,7 +58,7 @@ export function WeekView({
 }) {
   return (
     <div className="-mx-3 overflow-x-auto px-3 pb-2">
-      <div className="grid min-w-[56rem] grid-cols-7 gap-2">
+      <div className="grid min-w-[56rem] grid-cols-7 gap-3 pt-1">
         {days.map((day) => {
           const s = selectDay(data, day, today, "due-on-day");
           const wd = weekdayOf(day);
@@ -71,17 +71,17 @@ export function WeekView({
             <div
               key={day}
               className={cn(
-                "flex min-h-[16rem] flex-col rounded-lg border bg-card",
-                isToday && "ring-2 ring-foreground/60",
+                "flex min-h-[16rem] flex-col rounded-sm bg-card shadow-[var(--note-shadow)]",
+                isToday && "border-t-4 border-foreground",
               )}
             >
               <button
                 type="button"
                 onClick={() => onOpenDay(day)}
-                className="flex items-baseline gap-1 border-b px-2 py-1.5 text-left hover:bg-foreground/5"
+                className="flex items-baseline gap-1 border-b border-dashed px-2 py-1.5 text-left hover:bg-foreground/5"
                 aria-label={`${day}の4区分を開く`}
               >
-                <span className="text-lg font-semibold tabular-nums">{Number(day.slice(8))}</span>
+                <span className="text-xl font-bold tabular-nums">{Number(day.slice(8))}</span>
                 <span
                   className={cn(
                     "text-xs",
@@ -90,7 +90,9 @@ export function WeekView({
                 >
                   {WEEKDAY_LABELS[wd]}
                 </span>
-                {isToday && <span className="ml-auto text-[11px] font-medium">今日</span>}
+                {isToday && (
+                  <span className="ml-auto rounded-sm bg-foreground px-1 text-[11px] font-bold text-background">今日</span>
+                )}
               </button>
               <div className="flex flex-1 flex-col gap-1 p-1.5">
                 {s.event.map((e) => (
