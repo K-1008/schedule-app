@@ -38,15 +38,24 @@ begin
 end $$;
 grant execute on function pg_temp.try_write(text, text) to anon, authenticated;
 
+-- 読み取りを試して、何件見えたかを記録する（権限がなく読めないのも合格）
+create or replace function pg_temp.try_read(label text, tbl text) returns void language plpgsql as $$
+declare n bigint;
+begin
+  execute format('select count(*) from public.%I', tbl) into n;
+  insert into rls_result (check_name, result, ok) values (label, n || '件見えた', n = 0);
+exception when insufficient_privilege then
+  insert into rls_result (check_name, result, ok) values (label, '拒否: ' || sqlerrm, true);
+end $$;
+grant execute on function pg_temp.try_read(text, text) to anon, authenticated;
+
 create or replace function pg_temp.run_as(who text) returns void language plpgsql as $$
 declare
   t text;
   v text := current_setting('rls.victim');
 begin
   foreach t in array array['tasks', 'routine_logs', 'events', 'user_settings'] loop
-    execute format(
-      'insert into rls_result (check_name, result, ok) select %L, count(*) || ''件見えた'', count(*) = 0 from public.%I',
-      who || ': ' || t || ' を読む', t);
+    perform pg_temp.try_read(who || ': ' || t || ' を読む', t);
     perform pg_temp.try_write(who || ': ' || t || ' を書き換える', format('update public.%I set user_id = user_id', t));
     perform pg_temp.try_write(who || ': ' || t || ' を消す', format('delete from public.%I', t));
   end loop;
