@@ -2,7 +2,7 @@
 // 今日のタスク・今日の予定・定期タスク・締め切りを区分の色で表示する。タップするとアプリが開く。
 //
 // 使い方は widget/README.md。初回だけ Scriptable の中でこのスクリプトを実行してログインする。
-// ウィジェットの「Parameter」に「明日」と入れると、明日の予定を一覧で出す。
+// ウィジェットの「Parameter」に「明日」と入れると、同じ4区分を明日の分で出す。
 // パスワードは保存しない。保存するのはログインの印（トークン）だけで、iPhone のキーチェーンに入れる。
 // 鍵やトークンはこのファイルに書かない（公開リポジトリに置くため）。
 
@@ -205,7 +205,16 @@ function newWidget() {
 function header(w, data, note) {
   const row = w.addStack();
   row.centerAlignContent();
-  addText(row, data.relative === "tomorrow" ? `明日 ${data.dateLabel}` : data.dateLabel, { size: 14, bold: true });
+  if (data.relative === "tomorrow") {
+    // 明日の分だと一目でわかるよう、日付の前に「明日」の札を付ける
+    const tag = row.addStack();
+    tag.backgroundColor = INK;
+    tag.cornerRadius = 4;
+    tag.setPadding(1, 5, 1, 5);
+    addText(tag, "明日", { size: 12, bold: true, color: BG });
+    row.addSpacer(5);
+  }
+  addText(row, data.dateLabel, { size: 14, bold: true });
   row.addSpacer();
   if (note) addText(row, note, { size: 10, color: MUTED });
 }
@@ -285,34 +294,6 @@ function buildCell(cell, s, perCell, overdueColor) {
   }
 }
 
-/** 明日の予定: 予定を一覧で出す（時間指定は開始時刻、終日は時刻なし） */
-function buildEventList(w, data, maxLines) {
-  const s = data.sections.find((x) => x.key === "event");
-  w.addSpacer(8);
-  if (!s || s.count === 0) {
-    addText(w, "予定なし", { size: 12, color: MUTED });
-    w.addSpacer();
-    return;
-  }
-  const shown = s.items.slice(0, maxLines);
-  for (const item of shown) {
-    const line = w.addStack();
-    line.centerAlignContent();
-    colorBar(line, s.color, 14);
-    line.addSpacer(6);
-    if (item.sub) {
-      addText(line, item.sub, { size: 11, color: MUTED });
-      line.addSpacer(5);
-    }
-    addText(line, item.title, { size: 13 });
-    line.addSpacer();
-    w.addSpacer(4);
-  }
-  const rest = s.count - shown.length;
-  if (rest > 0) addText(w, `ほか${rest}件`, { size: 10, color: MUTED });
-  w.addSpacer();
-}
-
 function buildMessage(w, title, message) {
   addText(w, title, { size: 14, bold: true, lines: 2 });
   w.addSpacer(6);
@@ -338,8 +319,7 @@ function createWidget(result, family, day = "today") {
   }
   header(w, data, note);
   const large = family === "large" || family === "extraLarge";
-  if (day === "tomorrow") buildEventList(w, data, large ? 8 : family === "small" ? 3 : 4);
-  else if (family === "small") buildSmall(w, data);
+  if (family === "small") buildSmall(w, data);
   else buildGrid(w, data, large ? 6 : 2);
   return w;
 }
@@ -383,11 +363,11 @@ async function runInApp() {
   }
   const a = new Alert();
   a.title = "スケジュール ウィジェット";
-  a.message = "ログイン済みです。ホーム画面にウィジェットを置き、このスクリプトを選んでください。Parameter に「明日」と入れると明日の予定を出します。";
+  a.message = "ログイン済みです。ホーム画面にウィジェットを置き、このスクリプトを選んでください。Parameter に「明日」と入れると明日の分を出します。";
   a.addAction("プレビュー（小）");
   a.addAction("プレビュー（中）");
   a.addAction("プレビュー（大）");
-  a.addAction("プレビュー（明日の予定・中）");
+  a.addAction("プレビュー（明日・中）");
   a.addDestructiveAction("ログアウト");
   a.addCancelAction("閉じる");
   const i = await a.presentAlert();

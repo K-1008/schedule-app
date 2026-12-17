@@ -54,7 +54,7 @@ Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Aut
 ## iPhone ウィジェット（Scriptable）
 - スクリプトは widget/schedule-widget.js（1ファイル。鍵やトークンを書かない。使い方は widget/README.md）
 - 予定は時間指定のときだけ開始時刻を出す（終日・前の日から続くものは時刻なし）
-- ウィジェットの Parameter に「明日」と入れると明日の予定を一覧で出す（GET /api/widget?day=tomorrow）
+- ウィジェットの Parameter に「明日」と入れると、同じ4区分を明日の分で出す（見出しに「明日」の札と日付。GET /api/widget?day=tomorrow）
 - 表示内容は GET /api/widget（Bearer は Supabase のログインのトークン、lib/mcp/auth.ts の verifyToken で確かめる）。中身は lib/widget.ts（selectDay を使う、テストあり）
 - 初回ログイン用に /api/widget/config が Supabase の URL と publishable キー（公開の値）を返す。api/widget と api/widget/config は proxy.ts のログイン確認から外している
 - ウィジェットはパスワードを保存しない。リフレッシュトークンを iPhone のキーチェーンに保存する
