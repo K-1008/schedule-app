@@ -35,6 +35,7 @@ Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Aut
 - 起動画面: public/splash/（iPhone の画面サイズごと・ライト/ダーク別。icon.svg を方眼の下地に置いたもの）を app/layout.tsx の appleWebApp.startupImage で指定。iOS はホーム画面に追加したときに読むので、変えたら追加し直す
 - Service Worker: public/sw.js（components/service-worker.tsx で本番だけ登録）。トップ（/）は前回の画面をすぐ出して裏で取り直す。/_next/static は端末に残す。API・ログインなどは触らない。ログアウトで残した画面を消す。端末に残した画面から開いたときは Dashboard がログインを確かめて読み直す（initialAt が古い）。sw.js は proxy.ts の確認から外している
 - トップ（/）も proxy.ts でログインを確かめる（未ログインならログイン画面へ移す。Service Worker が残した画面を消す合図になる）
+- スマホ: 入力欄の文字は16px以上（text-base md:text-sm）。16px未満だと iPhone が入力時に画面を拡大してずれる
 - スマホ: 押せる所は44px以上（PCは md: で小さく戻す）。下のホームバー分は env(safe-area-inset-bottom) で空ける
 - 追加: 右下の「＋」。今日の表示（スマホのみ）はいま開いている区分に、週・月（PCも）は表示中の日に予定として開く。週は各日の見出しの「＋」、月はマスにマウスを乗せると出る「＋」でもその日に追加できる（種類は編集画面で変えられる）
 

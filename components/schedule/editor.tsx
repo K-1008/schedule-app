@@ -32,7 +32,7 @@ const TYPE_LABELS: Record<Category, string> = {
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 const inputCls =
-  "h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
+  "h-10 w-full rounded-md border border-input bg-background px-3 text-base md:text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 
 /** 日本時間の「次のちょうどの時刻」 */
 function nextHour(now: Date): { date: Ymd; time: string } {
@@ -541,7 +541,7 @@ export function Editor({
           <label className="grid gap-1.5 text-sm">
             メモ（任意）
             <textarea
-              className="min-h-[4.5rem] w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+              className="min-h-[4.5rem] w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm focus:outline-none focus:ring-2 focus:ring-ring"
               value={f.memo}
               onChange={(e) => set({ memo: e.target.value })}
               maxLength={1000}

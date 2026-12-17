@@ -13,7 +13,7 @@ import { leavingKey } from "./day-view";
 export type ScheduleMode = "do" | "due";
 
 const inputCls =
-  "h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
+  "h-10 w-full rounded-md border border-input bg-background px-3 text-base md:text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 
 /** 日付を決めて「いつかやる」から出すための小さな入力欄 */
 function SchedulePicker({
