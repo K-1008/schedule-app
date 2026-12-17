@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Columns4, Grid2x2, Inbox, LogOut, Settings } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronsRight, Columns4, Grid2x2, Inbox, LogOut, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { colorVars, cssVar } from "@/lib/colors";
 import {
@@ -96,17 +96,22 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
 
   const [mobileTab, setMobileTab] = useState<Category>("today");
 
-  // ---- PCの「いつかやる」欄の開閉もブラウザに保存 ----
-  const [somedayOpen, setSomedayOpen] = useState(true);
+  // ---- PCの「いつかやる」欄 ----
+  // 今日の表示: 横の列として開閉（状態はブラウザに保存）
+  // 週・月の表示: カレンダーを縮めないよう、最初は閉じておき、開くと右からかぶせて出す
+  const [somedayDayOpen, setSomedayDayOpen] = useState(true);
+  const [somedayOverlayOpen, setSomedayOverlayOpen] = useState(false);
   useEffect(() => {
-    const saved = window.localStorage.getItem(SOMEDAY_OPEN_KEY);
-    if (saved === "0") setSomedayOpen(false);
+    if (window.localStorage.getItem(SOMEDAY_OPEN_KEY) === "0") setSomedayDayOpen(false);
   }, []);
-  const toggleSomeday = () =>
-    setSomedayOpen((o) => {
-      window.localStorage.setItem(SOMEDAY_OPEN_KEY, o ? "0" : "1");
-      return !o;
-    });
+  const setSomedayOpen = (open: boolean) => {
+    if (view === "day") {
+      setSomedayDayOpen(open);
+      window.localStorage.setItem(SOMEDAY_OPEN_KEY, open ? "1" : "0");
+    } else {
+      setSomedayOverlayOpen(open);
+    }
+  };
 
   // ---- 表示期間とデータ ----
   const week = useMemo(() => weekDays(date), [date]);
@@ -296,6 +301,7 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
   const openDay = (day: Ymd) => {
     setDate(day);
     setView("day");
+    setSomedayOverlayOpen(false);
   };
 
   const label =
@@ -316,6 +322,18 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
 
   const sections = data ? selectDay(data, date, today) : null;
   const someday = data ? selectSomeday(data, today) : null;
+  const somedayIsOpen = view === "day" ? somedayDayOpen : somedayOverlayOpen;
+  const collapseButton = (
+    <button
+      type="button"
+      onClick={() => setSomedayOpen(false)}
+      className="mb-1 ml-auto flex h-8 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground hover:bg-foreground/5"
+      aria-label="いつかやるを折りたたむ"
+    >
+      折りたたむ
+      <ChevronsRight className="h-4 w-4" />
+    </button>
+  );
   const somedayPanel = (className?: string) =>
     someday && (
       <SomedayPanel
@@ -353,6 +371,7 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
                 aria-selected={view === v}
                 onClick={() => {
                   setView(v);
+                  setSomedayOverlayOpen(false);
                   if (v === "day") setDate(today);
                 }}
                 className={cn(
@@ -388,20 +407,6 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
                 </button>
               </div>
             )}
-            <button
-              type="button"
-              onClick={toggleSomeday}
-              aria-pressed={somedayOpen}
-              className={cn(
-                "mr-1 hidden h-9 items-center gap-1 rounded-lg border px-2 text-sm md:flex",
-                somedayOpen ? "bg-foreground text-background" : "hover:bg-foreground/5",
-              )}
-              title="日付の決まっていないタスクの欄を開く・閉じる"
-            >
-              <Inbox className="h-4 w-4" />
-              いつかやる
-              <span className="tabular-nums">{someday?.active.length ?? 0}</span>
-            </button>
             <Link href="/settings" className="grid h-9 w-9 place-items-center rounded-md hover:bg-foreground/5" aria-label="設定">
               <Settings className="h-5 w-5" />
             </Link>
@@ -468,10 +473,43 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
           <MonthView weeks={grid} month={date} data={data} today={today} now={now} onOpenDay={openDay} />
         )}
         </div>
-        {/* PCの「いつかやる」欄（どの表示でも横に出す） */}
-        {somedayOpen && <aside className="sticky top-28 hidden w-80 shrink-0 md:block">{somedayPanel()}</aside>}
+        {/* PCの「いつかやる」欄: 今日の表示で開いているときは横の列 */}
+        {view === "day" && somedayDayOpen && (
+          <aside className="sticky top-28 hidden w-80 shrink-0 md:block">
+            {collapseButton}
+            {somedayPanel()}
+          </aside>
+        )}
         </div>
       </main>
+
+      {/* 週・月の表示で開いたときは、カレンダーの上に右からかぶせる */}
+      {view !== "day" && somedayOverlayOpen && (
+        <aside className="fixed inset-y-0 right-0 z-40 hidden w-80 overflow-y-auto border-l bg-background p-3 shadow-xl md:block">
+          {collapseButton}
+          {somedayPanel()}
+        </aside>
+      )}
+
+      {/* 閉じているときは、右端に細いつまみだけ出す */}
+      {!somedayIsOpen && (
+        <button
+          type="button"
+          onClick={() => setSomedayOpen(true)}
+          className="fixed right-0 top-1/2 z-30 hidden -translate-y-1/2 flex-col items-center gap-1.5 rounded-l-lg border border-r-0 bg-background px-1.5 py-3 text-sm shadow-md hover:bg-foreground/5 md:flex"
+          aria-label={`いつかやるを開く（${someday?.active.length ?? 0}件）`}
+          title="日付の決まっていないタスクを開く"
+        >
+          <Inbox className="h-4 w-4" style={{ color: cssVar("someday") }} />
+          <span style={{ writingMode: "vertical-rl" }}>いつかやる</span>
+          <span
+            className="grid h-5 min-w-5 place-items-center rounded-full px-1 text-xs font-semibold text-white tabular-nums"
+            style={{ background: cssVar("someday") }}
+          >
+            {someday?.active.length ?? 0}
+          </span>
+        </button>
+      )}
 
       {/* スマホの下部タブ（今日の表示のときだけ） */}
       {view === "day" && (
