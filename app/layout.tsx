@@ -11,7 +11,7 @@ const defaultUrl = process.env.VERCEL_URL
 // iPhone のホーム画面から開いたときの起動画面（黒い画面の代わり）。public/splash/ に機種の画面サイズごと・ライト/ダーク別に置く
 // [CSSの幅, 高さ, 倍率]。画像は app/icon.svg を方眼の下地に置いたもの
 const SPLASH_SIZES: [number, number, number][] = [
-  [440, 956, 3], [430, 932, 3], [402, 874, 3], [393, 852, 3], [428, 926, 3], [390, 844, 3],
+  [440, 956, 3], [430, 932, 3], [420, 912, 3], [402, 874, 3], [393, 852, 3], [428, 926, 3], [390, 844, 3],
   [414, 896, 3], [414, 896, 2], [375, 812, 3], [414, 736, 3], [375, 667, 2],
 ];
 const startupImage = SPLASH_SIZES.flatMap(([w, h, r]) =>
@@ -32,6 +32,9 @@ export const metadata: Metadata = {
     statusBarStyle: "default",
     startupImage,
   },
+  // Next.js は新しい名前（mobile-web-app-capable）だけを出すが、iPhone の起動画面は
+  // 古い名前（apple-mobile-web-app-capable）が無いと使われないことがあるので、両方出す
+  other: { "apple-mobile-web-app-capable": "yes" },
 };
 
 export const viewport: Viewport = {
