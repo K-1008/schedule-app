@@ -526,7 +526,8 @@ export function Dashboard({
     );
 
   return (
-    <div style={colorVars(initialColors)} className="min-h-svh">
+    // overflow-x-clip: スワイプで画面を横へ送り出すとき、はみ出した分で横スクロールが出ないように
+    <div style={colorVars(initialColors)} className="min-h-svh overflow-x-clip">
       <header className="sticky top-0 z-30 bg-board/90 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2 px-3 py-2">
           <h1 className="mr-2 text-base font-bold">スケジュール</h1>
