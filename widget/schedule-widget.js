@@ -2,13 +2,14 @@
 // 今日のタスク・今日の予定・定期タスク・締め切りを区分の色で表示する。タップするとアプリが開く。
 //
 // 使い方は widget/README.md。初回だけ Scriptable の中でこのスクリプトを実行してログインする。
+// ウィジェットの「Parameter」に「明日」と入れると、明日の予定を一覧で出す。
 // パスワードは保存しない。保存するのはログインの印（トークン）だけで、iPhone のキーチェーンに入れる。
 // 鍵やトークンはこのファイルに書かない（公開リポジトリに置くため）。
 
 const APP_URL = "https://schedule-app-eight-gamma.vercel.app";
 
 const SESSION_KEY = "schedule-app.session";
-const CACHE_FILE = "schedule-app-widget.json";
+const CACHE_FILES = { today: "schedule-app-widget.json", tomorrow: "schedule-app-widget-tomorrow.json" };
 
 // ---------- 見た目 ----------
 const BG = Color.dynamic(new Color("#ffffff"), new Color("#1a2234"));
@@ -110,17 +111,24 @@ async function logout() {
   clearSession();
 }
 
-/** 今日のまとめを取る。戻り値: { data } / { loggedOut: true } / { error } */
-async function fetchToday() {
+/** ウィジェットの Parameter が「明日」なら明日、それ以外は今日 */
+function dayFromParameter(param) {
+  const p = (param || "").trim().toLowerCase();
+  return p === "明日" || p === "tomorrow" ? "tomorrow" : "today";
+}
+
+/** その日のまとめを取る（day: "today" | "tomorrow"）。戻り値: { data } / { loggedOut: true } / { error } */
+async function fetchDay(day) {
   let session = loadSession();
   if (!session) return { loggedOut: true };
+  const url = day === "tomorrow" ? `${APP_URL}/api/widget?day=tomorrow` : `${APP_URL}/api/widget`;
   try {
     session = await accessToken(session);
-    let res = await requestJson(`${APP_URL}/api/widget`, { headers: { Authorization: `Bearer ${session.access_token}` } });
+    let res = await requestJson(url, { headers: { Authorization: `Bearer ${session.access_token}` } });
     if (res.status === 401) {
       // 期限内でも取り消されていることがあるので、1回だけ更新してやり直す
       session = await accessToken(session, true);
-      res = await requestJson(`${APP_URL}/api/widget`, { headers: { Authorization: `Bearer ${session.access_token}` } });
+      res = await requestJson(url, { headers: { Authorization: `Bearer ${session.access_token}` } });
       if (res.status === 401) {
         clearSession();
         return { loggedOut: true };
@@ -129,7 +137,7 @@ async function fetchToday() {
     if (res.status !== 200 || !res.json || !Array.isArray(res.json.sections)) {
       return { error: "読み込みに失敗しました" };
     }
-    writeCache(res.json);
+    writeCache(day, res.json);
     return { data: res.json };
   } catch (e) {
     if (e.loggedOut) {
@@ -141,18 +149,18 @@ async function fetchToday() {
 }
 
 // ---------- 前回の表示（通信できないとき用） ----------
-function cachePath() {
+function cachePath(day) {
   const fm = FileManager.local();
-  return fm.joinPath(fm.cacheDirectory(), CACHE_FILE);
+  return fm.joinPath(fm.cacheDirectory(), CACHE_FILES[day]);
 }
 
-function writeCache(data) {
-  FileManager.local().writeString(cachePath(), JSON.stringify(data));
+function writeCache(day, data) {
+  FileManager.local().writeString(cachePath(day), JSON.stringify(data));
 }
 
-function readCache() {
+function readCache(day) {
   const fm = FileManager.local();
-  const path = cachePath();
+  const path = cachePath(day);
   if (!fm.fileExists(path)) return null;
   try {
     return JSON.parse(fm.readString(path));
@@ -163,7 +171,9 @@ function readCache() {
 
 function removeCache() {
   const fm = FileManager.local();
-  if (fm.fileExists(cachePath())) fm.remove(cachePath());
+  for (const day of Object.keys(CACHE_FILES)) {
+    if (fm.fileExists(cachePath(day))) fm.remove(cachePath(day));
+  }
 }
 
 // ---------- ウィジェットの組み立て ----------
@@ -195,7 +205,7 @@ function newWidget() {
 function header(w, data, note) {
   const row = w.addStack();
   row.centerAlignContent();
-  addText(row, data.dateLabel, { size: 14, bold: true });
+  addText(row, data.relative === "tomorrow" ? `明日 ${data.dateLabel}` : data.dateLabel, { size: 14, bold: true });
   row.addSpacer();
   if (note) addText(row, note, { size: 10, color: MUTED });
 }
@@ -275,6 +285,34 @@ function buildCell(cell, s, perCell, overdueColor) {
   }
 }
 
+/** 明日の予定: 予定を一覧で出す（時間指定は開始時刻、終日は時刻なし） */
+function buildEventList(w, data, maxLines) {
+  const s = data.sections.find((x) => x.key === "event");
+  w.addSpacer(8);
+  if (!s || s.count === 0) {
+    addText(w, "予定なし", { size: 12, color: MUTED });
+    w.addSpacer();
+    return;
+  }
+  const shown = s.items.slice(0, maxLines);
+  for (const item of shown) {
+    const line = w.addStack();
+    line.centerAlignContent();
+    colorBar(line, s.color, 14);
+    line.addSpacer(6);
+    if (item.sub) {
+      addText(line, item.sub, { size: 11, color: MUTED });
+      line.addSpacer(5);
+    }
+    addText(line, item.title, { size: 13 });
+    line.addSpacer();
+    w.addSpacer(4);
+  }
+  const rest = s.count - shown.length;
+  if (rest > 0) addText(w, `ほか${rest}件`, { size: 10, color: MUTED });
+  w.addSpacer();
+}
+
 function buildMessage(w, title, message) {
   addText(w, title, { size: 14, bold: true, lines: 2 });
   w.addSpacer(6);
@@ -282,12 +320,12 @@ function buildMessage(w, title, message) {
   w.addSpacer();
 }
 
-function createWidget(result, family) {
+function createWidget(result, family, day = "today") {
   const w = newWidget();
   let data = result.data;
   let note = null;
   if (!data && result.error) {
-    data = readCache();
+    data = readCache(day);
     note = "前回の表示";
   }
   if (result.loggedOut) {
@@ -299,8 +337,10 @@ function createWidget(result, family) {
     return w;
   }
   header(w, data, note);
-  if (family === "small") buildSmall(w, data);
-  else buildGrid(w, data, family === "large" || family === "extraLarge" ? 6 : 2);
+  const large = family === "large" || family === "extraLarge";
+  if (day === "tomorrow") buildEventList(w, data, large ? 8 : family === "small" ? 3 : 4);
+  else if (family === "small") buildSmall(w, data);
+  else buildGrid(w, data, large ? 6 : 2);
   return w;
 }
 
@@ -329,8 +369,8 @@ async function askLogin() {
   }
 }
 
-async function preview(family) {
-  const w = createWidget(await fetchToday(), family);
+async function preview(family, day = "today") {
+  const w = createWidget(await fetchDay(day), family, day);
   if (family === "small") await w.presentSmall();
   else if (family === "large") await w.presentLarge();
   else await w.presentMedium();
@@ -343,17 +383,19 @@ async function runInApp() {
   }
   const a = new Alert();
   a.title = "スケジュール ウィジェット";
-  a.message = "ログイン済みです。ホーム画面にウィジェットを置き、このスクリプトを選んでください。";
+  a.message = "ログイン済みです。ホーム画面にウィジェットを置き、このスクリプトを選んでください。Parameter に「明日」と入れると明日の予定を出します。";
   a.addAction("プレビュー（小）");
   a.addAction("プレビュー（中）");
   a.addAction("プレビュー（大）");
+  a.addAction("プレビュー（明日の予定・中）");
   a.addDestructiveAction("ログアウト");
   a.addCancelAction("閉じる");
   const i = await a.presentAlert();
   if (i === 0) await preview("small");
   else if (i === 1) await preview("medium");
   else if (i === 2) await preview("large");
-  else if (i === 3) {
+  else if (i === 3) await preview("medium", "tomorrow");
+  else if (i === 4) {
     await logout();
     removeCache();
   }
@@ -361,7 +403,8 @@ async function runInApp() {
 
 // ---------- 入口 ----------
 if (config.runsInWidget) {
-  Script.setWidget(createWidget(await fetchToday(), config.widgetFamily));
+  const day = dayFromParameter(args.widgetParameter);
+  Script.setWidget(createWidget(await fetchDay(day), config.widgetFamily, day));
 } else {
   await runInApp();
 }

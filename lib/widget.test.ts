@@ -41,9 +41,9 @@ test("ウィジェット: 4区分を今日の画面と同じ条件で出す", ()
   assert.deepEqual(today.items, [{ title: "old", sub: "繰り越し" }, { title: "now" }]);
   assert.equal(today.color, COLORS.today);
   assert.deepEqual(event.items, [
-    { title: "allday", sub: "終日" },
-    { title: "seminar", sub: "10:00〜11:30" },
-    { title: "night", sub: "23:00〜" },
+    { title: "allday" },
+    { title: "seminar", sub: "10:00" },
+    { title: "night", sub: "23:00" },
   ]);
   assert.deepEqual(routine.items, [{ title: "wed" }]);
   assert.deepEqual(deadline.items, [
@@ -61,4 +61,34 @@ test("ウィジェット: 行数は上限で切り、件数は全体を返す", 
   const w = buildWidgetData({ tasks, logs: [], events: [] }, COLORS, "#dc2626", TODAY, NOW);
   assert.equal(w.sections[0].count, WIDGET_MAX_ITEMS + 3);
   assert.equal(w.sections[0].items.length, WIDGET_MAX_ITEMS);
+});
+
+test("ウィジェット: 明日の4区分（予定は開始時刻だけ、前の日から続くものは時刻なし）", () => {
+  const TOMORROW = "2026-12-17"; // 木曜
+  const data: ScheduleData = {
+    tasks: [
+      task({ id: "now", kind: "today", do_date: TODAY }),
+      task({ id: "tmr", kind: "today", do_date: TOMORROW }),
+      task({ id: "wed", kind: "routine", weekdays: [3] }),
+      task({ id: "thu", kind: "routine", weekdays: [4] }),
+      task({ id: "dueToday", kind: "deadline", due_date: TODAY }),
+      task({ id: "dueTmr", kind: "deadline", due_date: TOMORROW, due_time: "09:00:00" }),
+    ],
+    logs: [],
+    events: [
+      ev({ id: "night", start_at: "2026-12-16T14:00:00Z", end_at: "2026-12-16T16:00:00Z" }), // 23:00〜翌1:00
+      ev({ id: "lunch", start_at: "2026-12-17T03:00:00Z", end_at: "2026-12-17T04:00:00Z" }),
+      ev({ id: "trip", all_day: true, start_date: TODAY, end_date: TOMORROW }),
+    ],
+  };
+  const w = buildWidgetData(data, COLORS, "#dc2626", TODAY, NOW, TOMORROW);
+  assert.equal(w.date, TOMORROW);
+  assert.equal(w.relative, "tomorrow");
+  const [today, event, routine, deadline] = w.sections;
+  assert.equal(today.label, "明日のタスク");
+  assert.deepEqual(today.items, [{ title: "tmr" }]);
+  assert.equal(event.label, "明日の予定");
+  assert.deepEqual(event.items, [{ title: "trip" }, { title: "night" }, { title: "lunch", sub: "12:00" }]);
+  assert.deepEqual(routine.items, [{ title: "thu" }]);
+  assert.deepEqual(deadline.items, [{ title: "dueTmr", sub: "明日 09:00", overdue: false }]);
 });

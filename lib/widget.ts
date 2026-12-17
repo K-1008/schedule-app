@@ -2,7 +2,7 @@
  * iPhone ウィジェット（Scriptable）に渡す「今日」のまとめ。画面の「今日」と同じ selectDay を使う。
  * 純粋な関数（DBや画面に依存しない）。
  */
-import { formatMd, isOverdue, toJst, type Ymd } from "./date.ts";
+import { addDays, formatMd, isOverdue, toJst, type Ymd } from "./date.ts";
 import { selectDay, type ScheduleData } from "./schedule.ts";
 import type { Colors, ScheduleEvent, Task } from "./types.ts";
 
@@ -14,7 +14,14 @@ export type WidgetSection = {
   count: number;
   items: WidgetItem[];
 };
-export type WidgetData = { date: Ymd; dateLabel: string; overdueColor: string; sections: WidgetSection[] };
+export type WidgetData = {
+  date: Ymd;
+  dateLabel: string;
+  /** 今日か明日か（ウィジェットの見出しに使う） */
+  relative: "today" | "tomorrow";
+  overdueColor: string;
+  sections: WidgetSection[];
+};
 
 /** 1区分あたりに送る行数の上限（大きいウィジェットでも収まる数） */
 export const WIDGET_MAX_ITEMS = 8;
@@ -23,21 +30,17 @@ function hm(time: string): string {
   return time.slice(0, 5);
 }
 
-/** 予定の時間: 終日 / 10:00〜11:00 / 前の日からなら 〜11:00 / 翌日までなら 23:00〜 */
-function eventSub(e: ScheduleEvent, day: Ymd): string {
-  if (e.all_day || !e.start_at || !e.end_at) return "終日";
+/** 予定の時間: その日に始まる時間指定の予定だけ開始時刻（10:00）。終日・前の日から続くものは出さない */
+function eventSub(e: ScheduleEvent, day: Ymd): string | undefined {
+  if (e.all_day || !e.start_at) return undefined;
   const s = toJst(e.start_at);
-  const t = toJst(e.end_at);
-  if (s.date === day && t.date === day) return `${s.time}〜${t.time}`;
-  if (s.date === day) return `${s.time}〜`;
-  if (t.date === day) return `〜${t.time}`;
-  return "終日";
+  return s.date === day ? s.time : undefined;
 }
 
-/** 締め切り: 今日なら「今日 18:00」、ほかは「12月20日 18:00」 */
-function deadlineItem(t: Task, day: Ymd, now: Date): WidgetItem {
+/** 締め切り: 今日なら「今日 18:00」、明日なら「明日」、ほかは「12月20日 18:00」 */
+function deadlineItem(t: Task, day: Ymd, today: Ymd, now: Date): WidgetItem {
   const due = t.due_date ?? day;
-  const when = due === day ? "今日" : formatMd(due, false);
+  const when = due === today ? "今日" : due === addDays(today, 1) ? "明日" : formatMd(due, false);
   return {
     title: t.title,
     sub: t.due_time ? `${when} ${hm(t.due_time)}` : when,
@@ -45,14 +48,18 @@ function deadlineItem(t: Task, day: Ymd, now: Date): WidgetItem {
   };
 }
 
+const withSub = (title: string, sub: string | undefined): WidgetItem => (sub ? { title, sub } : { title });
+
 export function buildWidgetData(
   data: ScheduleData,
   colors: Colors,
   overdueColor: string,
   today: Ymd,
   now: Date,
+  day: Ymd = today,
 ): WidgetData {
-  const s = selectDay(data, today, today);
+  const s = selectDay(data, day, today);
+  const prefix = day === today ? "今日" : "明日";
   const section = (key: WidgetSection["key"], label: string, items: WidgetItem[]): WidgetSection => ({
     key,
     label,
@@ -61,18 +68,19 @@ export function buildWidgetData(
     items: items.slice(0, WIDGET_MAX_ITEMS),
   });
   return {
-    date: today,
-    dateLabel: formatMd(today),
+    date: day,
+    dateLabel: formatMd(day),
+    relative: day === today ? "today" : "tomorrow",
     overdueColor,
     sections: [
       section(
         "today",
-        "今日のタスク",
-        s.today.active.map((t) => (t.do_date && t.do_date < today ? { title: t.title, sub: "繰り越し" } : { title: t.title })),
+        `${prefix}のタスク`,
+        s.today.active.map((t) => withSub(t.title, t.do_date && t.do_date < today ? "繰り越し" : undefined)),
       ),
-      section("event", "今日の予定", s.event.map((e) => ({ title: e.title, sub: eventSub(e, today) }))),
+      section("event", `${prefix}の予定`, s.event.map((e) => withSub(e.title, eventSub(e, day)))),
       section("routine", "定期タスク", s.routine.active.map((t) => ({ title: t.title }))),
-      section("deadline", "締め切り", s.deadline.active.map((t) => deadlineItem(t, today, now))),
+      section("deadline", "締め切り", s.deadline.active.map((t) => deadlineItem(t, day, today, now))),
     ],
   };
 }
