@@ -29,4 +29,4 @@ export async function clearCachedPages(): Promise<void> {
 }
 
 /** public/sw.js の PAGE_CACHE と同じ名前 */
-const PAGE_CACHE = "pages-v1";
+const PAGE_CACHE = "pages-v2";

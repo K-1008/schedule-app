@@ -7,7 +7,7 @@
 // - それ以外（API・ログイン・設定など）: 何もしない（いつもどおりサーバーへ）。
 // ログアウト・ログイン時は画面側から "clear-pages" が届き、残した画面を消す（components/service-worker.tsx）。
 
-const PAGE_CACHE = "pages-v1";
+const PAGE_CACHE = "pages-v2";
 const STATIC_CACHE = "static-v1";
 const KEEP = [PAGE_CACHE, STATIC_CACHE];
 // 公開し直すたびにファイル名が変わって増えるので、古いものから消して上限を保つ

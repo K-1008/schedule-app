@@ -14,12 +14,16 @@ const SPLASH_SIZES: [number, number, number][] = [
   [440, 956, 3], [430, 932, 3], [420, 912, 3], [402, 874, 3], [393, 852, 3], [428, 926, 3], [390, 844, 3],
   [414, 896, 3], [414, 896, 2], [375, 812, 3], [414, 736, 3], [375, 667, 2],
 ];
-const startupImage = SPLASH_SIZES.flatMap(([w, h, r]) =>
-  (["light", "dark"] as const).map((theme) => ({
+const splashMedia = (w: number, h: number, r: number) =>
+  `(device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${r}) and (orientation: portrait)`;
+const startupImage = SPLASH_SIZES.flatMap(([w, h, r]) => [
+  ...(["light", "dark"] as const).map((theme) => ({
     url: `/splash/${theme}-${w * r}x${h * r}.png`,
-    media: `(device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${r}) and (orientation: portrait) and (prefers-color-scheme: ${theme})`,
+    media: `${splashMedia(w, h, r)} and (prefers-color-scheme: ${theme})`,
   })),
-);
+  // ライト/ダークの指定を読まない iOS 向けの予備（ライトの画像）
+  { url: `/splash/light-${w * r}x${h * r}.png`, media: splashMedia(w, h, r) },
+]);
 
 export const metadata: Metadata = {
   metadataBase: new URL(defaultUrl),
