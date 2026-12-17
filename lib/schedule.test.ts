@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { selectDay, eventOnDay, weekdaysLabel, type ScheduleData } from "./schedule.ts";
+import { selectDay, eventOnDay, weekdaysLabel, shiftEvent, type ScheduleData } from "./schedule.ts";
 import type { ScheduleEvent, Task } from "./types.ts";
 
 const base = { user_id: "u", memo: null, weekdays: [], do_date: null, due_date: null, due_time: null, done: false, done_at: null, created_at: "2026-12-01T00:00:00Z" };
@@ -102,4 +102,18 @@ test("いつかやる: 日・週・月の区分には出ず、専用の一覧に
   const sd = selectSomeday(data, TODAY);
   assert.deepEqual(sd.active.map((t) => t.id), ["s1"]);
   assert.deepEqual(sd.done.map((t) => t.id), ["s2"]);
+});
+
+test("予定をずらす: 終日は日付、時間指定は時刻と長さを保ったまま", () => {
+  const base = { id: "e", user_id: "u", title: "t", memo: null };
+  const allDay: ScheduleEvent = { ...base, all_day: true, start_date: "2026-12-30", end_date: "2027-01-01", start_at: null, end_at: null };
+  const a = shiftEvent(allDay, 2);
+  assert.equal(a.start_date, "2027-01-01");
+  assert.equal(a.end_date, "2027-01-03");
+  // 日本時間 12/17 23:00〜12/18 01:00 を1日前へ
+  const timed: ScheduleEvent = { ...base, all_day: false, start_date: null, end_date: null, start_at: "2026-12-17T14:00:00.000Z", end_at: "2026-12-17T16:00:00.000Z" };
+  const t = shiftEvent(timed, -1);
+  assert.equal(t.start_at, "2026-12-16T14:00:00.000Z");
+  assert.equal(t.end_at, "2026-12-16T16:00:00.000Z");
+  assert.ok(eventOnDay(t, "2026-12-16") && eventOnDay(t, "2026-12-17"));
 });

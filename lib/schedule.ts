@@ -2,7 +2,7 @@
  * 4区分の取り出しロジック（画面やDBに依存しない純粋な関数）
  * 日付はすべて日本時間の "YYYY-MM-DD"。
  */
-import { dayRangeIso, dueSortKey, toJst, weekdayOf, type Ymd } from "./date.ts";
+import { addDays, dayRangeIso, dueSortKey, toJst, weekdayOf, type Ymd } from "./date.ts";
 import type { RoutineLog, ScheduleEvent, Task } from "./types.ts";
 
 export type ScheduleData = {
@@ -149,4 +149,19 @@ export function selectSomeday(data: ScheduleData, today: Ymd): Split<Task> {
     active: someday.filter((t) => !t.done).sort(byCreated),
     done: someday.filter((t) => doneOn(t) === today).sort(byCreated),
   };
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** 予定を日数だけずらす（時刻と長さはそのまま）。日本時間に夏時間はないので24時間単位でずらせる */
+export function shiftEvent(e: ScheduleEvent, days: number): ScheduleEvent {
+  if (e.all_day) {
+    return {
+      ...e,
+      start_date: e.start_date && addDays(e.start_date, days),
+      end_date: e.end_date && addDays(e.end_date, days),
+    };
+  }
+  const shift = (iso: string | null) => iso && new Date(new Date(iso).getTime() + days * DAY_MS).toISOString();
+  return { ...e, start_at: shift(e.start_at), end_at: shift(e.end_at) };
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { cssVar, OVERDUE_COLOR } from "@/lib/colors";
 import { WEEKDAY_LABELS, weekdayOf, isOverdue, type Ymd } from "@/lib/date";
@@ -14,6 +15,8 @@ function Chip({
   done,
   small,
   onClick,
+  onDragStart,
+  onDragEnd,
 }: {
   color: string;
   label?: string;
@@ -21,13 +24,27 @@ function Chip({
   done?: boolean;
   small?: boolean;
   onClick: () => void;
+  /** 渡したときだけドラッグで別の日へ動かせる */
+  onDragStart?: () => void;
+  onDragEnd?: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      draggable={!!onDragStart}
+      onDragStart={
+        onDragStart &&
+        ((e) => {
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", title);
+          onDragStart();
+        })
+      }
+      onDragEnd={onDragEnd}
       className={cn(
         "note w-full px-1.5 py-1 text-left shadow-none hover:brightness-95",
+        onDragStart && "cursor-grab active:cursor-grabbing",
         small ? "text-[11px]" : "text-xs",
         done && "opacity-50",
       )}
@@ -47,6 +64,8 @@ export function WeekView({
   onOpenDay,
   onEditTask,
   onEditEvent,
+  onMoveTask,
+  onMoveEvent,
 }: {
   days: Ymd[];
   data: ScheduleData;
@@ -55,7 +74,25 @@ export function WeekView({
   onOpenDay: (day: Ymd) => void;
   onEditTask: (task: Task) => void;
   onEditEvent: (event: ScheduleEvent) => void;
+  /** PCでドラッグして別の日に落としたとき */
+  onMoveTask: (task: Task, from: Ymd, to: Ymd) => void;
+  onMoveEvent: (event: ScheduleEvent, from: Ymd, to: Ymd) => void;
 }) {
+  // ドラッグ中の項目と、その上にある日
+  const dragging = useRef<{ task?: Task; event?: ScheduleEvent; from: Ymd } | null>(null);
+  const [over, setOver] = useState<Ymd | null>(null);
+  const endDrag = () => {
+    dragging.current = null;
+    setOver(null);
+  };
+  const drop = (to: Ymd) => {
+    const d = dragging.current;
+    endDrag();
+    if (!d || d.from === to) return;
+    if (d.task) onMoveTask(d.task, d.from, to);
+    if (d.event) onMoveEvent(d.event, d.from, to);
+  };
+
   return (
     <div className="-mx-3 overflow-x-auto px-3 pb-2">
       <div className="grid min-w-[56rem] grid-cols-7 gap-3 pt-1">
@@ -70,9 +107,20 @@ export function WeekView({
           return (
             <div
               key={day}
+              onDragOver={(e) => {
+                if (!dragging.current) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+                if (over !== day) setOver(day);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                drop(day);
+              }}
               className={cn(
                 "flex min-h-[16rem] flex-col rounded-sm bg-card shadow-[var(--note-shadow)]",
                 isToday && "border-t-4 border-foreground",
+                over === day && "outline-dashed outline-2 outline-offset-2 outline-foreground/50",
               )}
             >
               <button
@@ -102,6 +150,8 @@ export function WeekView({
                     label={eventShortTime(e, day)}
                     title={e.title}
                     onClick={() => onEditEvent(e)}
+                    onDragStart={() => (dragging.current = { event: e, from: day })}
+                    onDragEnd={endDrag}
                   />
                 ))}
                 {[...s.today.active, ...s.today.done].map((t) => (
@@ -111,6 +161,8 @@ export function WeekView({
                     title={t.title}
                     done={t.done}
                     onClick={() => onEditTask(t)}
+                    onDragStart={t.done ? undefined : () => (dragging.current = { task: t, from: day })}
+                    onDragEnd={endDrag}
                   />
                 ))}
                 {[...s.deadline.active, ...s.deadline.done].map((t) => {
@@ -123,6 +175,8 @@ export function WeekView({
                       title={t.title}
                       done={t.done}
                       onClick={() => onEditTask(t)}
+                      onDragStart={t.done ? undefined : () => (dragging.current = { task: t, from: day })}
+                      onDragEnd={endDrag}
                     />
                   );
                 })}

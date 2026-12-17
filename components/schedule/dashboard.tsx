@@ -9,6 +9,7 @@ import { colorVars, cssVar } from "@/lib/colors";
 import {
   addDays,
   addMonths,
+  diffDays,
   formatMd,
   formatYm,
   monthGrid,
@@ -33,8 +34,21 @@ import {
   type TaskInput,
   saveMonthCategories,
 } from "@/lib/data";
+
+/** 予定の保存に使う列だけを取り出す */
+function eventInput(e: ScheduleEvent): EventInput {
+  return {
+    title: e.title,
+    memo: e.memo,
+    all_day: e.all_day,
+    start_date: e.start_date,
+    end_date: e.end_date,
+    start_at: e.start_at,
+    end_at: e.end_at,
+  };
+}
 import { toggleMonthCategory, type MonthCategory } from "@/lib/settings";
-import { selectDay, selectSomeday, type ScheduleData } from "@/lib/schedule";
+import { selectDay, selectSomeday, shiftEvent, type ScheduleData } from "@/lib/schedule";
 import { createClient } from "@/lib/supabase/client";
 import type { Category, Colors, RoutineLog, ScheduleEvent, Task } from "@/lib/types";
 import { DayView, leavingKey, type DayHandlers, type Layout } from "./day-view";
@@ -303,6 +317,43 @@ export function Dashboard({
     );
   };
 
+  // ---- 週表示のドラッグで別の日へ動かす（すぐ画面に反映し、「元に戻す」を出す） ----
+  const dragTask = async (task: Task, fromDay: Ymd, toDay: Ymd) => {
+    // 今日のタスクはやる日、締め切りは締め切り日を変える
+    const field = task.kind === "deadline" ? "due_date" : "do_date";
+    if (task.kind !== "today" && task.kind !== "deadline") return;
+    const before = task[field];
+    putTask({ ...task, [field]: toDay });
+    try {
+      putTask(await updateTask(task.id, { [field]: toDay }));
+      pushToast(`「${task.title}」を${formatMd(toDay)}に移しました`, async () => {
+        try {
+          putTask(await updateTask(task.id, { [field]: before }));
+        } catch (e) {
+          fail(e);
+        }
+      });
+    } catch (e) {
+      fail(e);
+    }
+  };
+  const dragEvent = async (event: ScheduleEvent, fromDay: Ymd, toDay: Ymd) => {
+    const moved = shiftEvent(event, diffDays(fromDay, toDay));
+    putEvent(moved);
+    try {
+      putEvent(await updateEvent(event.id, eventInput(moved)));
+      pushToast(`「${event.title}」を${formatMd(toDay)}に移しました`, async () => {
+        try {
+          putEvent(await updateEvent(event.id, eventInput(event)));
+        } catch (e) {
+          fail(e);
+        }
+      });
+    } catch (e) {
+      fail(e);
+    }
+  };
+
   // ---- 「いつかやる」から日付を決めて出す ----
   const BACK_TO_SOMEDAY: Partial<TaskInput> = { kind: "someday", do_date: null, due_date: null, due_time: null };
   const moveFromSomeday = (task: Task, patch: Partial<TaskInput>, message: string) =>
@@ -536,6 +587,8 @@ export function Dashboard({
             onOpenDay={openDay}
             onEditTask={handlers.onEditTask}
             onEditEvent={handlers.onEditEvent}
+            onMoveTask={dragTask}
+            onMoveEvent={dragEvent}
           />
         ) : (
           <MonthView
