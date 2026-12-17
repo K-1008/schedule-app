@@ -16,7 +16,8 @@ Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Aut
 - PCは上部のボタンで2×2と4列を切り替える（最初は2×2、選んだ配置は localStorage に保存）。スマホは下部タブで区分を切り替える
 - 上部で「今日」「週」「月」を切り替える
   - 週: 月曜始まりの7日を横並び。各日に予定・do_date がその日のタスク・due_date がその日の締め切り・その曜日の定期タスクを区分の色で出す
-  - 月: カレンダーのマス目。各日の予定と締め切りのタイトルを出す（PCは3件・スマホは2件まで、超えた分は「+N件」）。日付を押すとその日の4区分を表示
+  - 月: カレンダーのマス目。各日のタイトルを出す（PCは3件・スマホは2件まで、超えた分は「+N件」）。日付を押すとその日の4区分を表示
+  - 月に出す区分はカレンダー上のボタンで選ぶ（予定・締め切り・今日のタスク・定期タスク。初期値は予定と締め切り、最後の1つは消せない）。user_settings.month_categories に保存（端末共通）。いつかやるは日付がないので選べない
 - 4区分は色で分け、見出しと左端の線に付ける。初期色は今日のタスク紫・今日の予定緑・定期タスクオレンジ・締め切り青。赤は期限切れ専用（色の選択肢に入れない）
 - 色は設定画面（/settings）で変えられ、user_settings に保存する（アカウント単位で端末共通）。色はCSS変数で一元管理する
 - 今日のタスクと定期タスクはチェックすると薄くなって消え、7秒「元に戻す」を出す。押し間違いに備え、各区分の下の「完了済み（今日）」の折りたたみからも戻せる
@@ -60,7 +61,7 @@ Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Aut
 | tasks | id, user_id, title, memo, kind（today / routine / deadline / someday）, weekdays（int[]）, do_date（date）, due_date（date）, due_time（time、空なら終日）, done, done_at, created_at | 今日のタスク・定期タスク・締め切り・いつかやる |
 | routine_logs | id, task_id, user_id, done_on（date） | 定期タスクをその日に終えた記録（task_id + done_on で一意） |
 | events | id, user_id, title, memo, all_day（bool）, start_date, end_date（date、終日用）, start_at, end_at（timestamptz、時間指定用） | 予定 |
-| user_settings | user_id（主キー）, colors（jsonb）, updated_at | 区分ごとの色 |
+| user_settings | user_id（主キー）, colors（jsonb）, month_categories（text[]、初期値 {event,deadline}）, updated_at | 区分ごとの色・月表示に出す区分 |
 
 colors の例: `{"today":"#8b5cf6","event":"#22c55e","routine":"#f97316","deadline":"#3b82f6"}`。行がなければ初期色。
 

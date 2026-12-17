@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { addDays, jstToIso, type Ymd } from "@/lib/date";
 import type { ScheduleData } from "@/lib/schedule";
 import type { Colors, RoutineLog, ScheduleEvent, Task, TaskKind } from "@/lib/types";
+import type { MonthCategory } from "@/lib/settings";
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
@@ -132,5 +133,14 @@ export async function saveColors(userId: string, colors: Colors): Promise<void> 
     await supabase
       .from("user_settings")
       .upsert({ user_id: userId, colors, updated_at: new Date().toISOString() }),
+  );
+}
+
+export async function saveMonthCategories(userId: string, monthCategories: MonthCategory[]): Promise<void> {
+  const supabase = createClient();
+  check(
+    await supabase
+      .from("user_settings")
+      .upsert({ user_id: userId, month_categories: monthCategories, updated_at: new Date().toISOString() }),
   );
 }

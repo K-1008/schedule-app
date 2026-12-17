@@ -4,6 +4,9 @@ import { cn } from "@/lib/utils";
 import { cssVar, OVERDUE_COLOR } from "@/lib/colors";
 import { WEEKDAY_LABELS, isOverdue, type Ymd } from "@/lib/date";
 import { selectDay, type ScheduleData } from "@/lib/schedule";
+import { Check } from "lucide-react";
+import { CATEGORY_LABELS } from "@/lib/types";
+import { MONTH_CATEGORY_CHOICES, type MonthCategory } from "@/lib/settings";
 import { eventShortTime } from "./format";
 
 const HEAD = [1, 2, 3, 4, 5, 6, 0];
@@ -12,7 +15,66 @@ const HEAD = [1, 2, 3, 4, 5, 6, 0];
 const MAX_MOBILE = 2;
 const MAX_PC = 3;
 
-type Item = { key: string; color: string; time: string; title: string };
+type Item = { key: string; color: string; time: string; title: string; done?: boolean };
+
+const CHOICE_LABELS: Record<MonthCategory, string> = {
+  event: "予定",
+  deadline: "締め切り",
+  today: CATEGORY_LABELS.today,
+  routine: CATEGORY_LABELS.routine,
+};
+
+/** スマホでは1行に収まるよう短くする */
+const SHORT_LABELS: Record<MonthCategory, string> = {
+  event: "予定",
+  deadline: "締切",
+  today: "タスク",
+  routine: "定期",
+};
+
+/** 月表示に出す区分を選ぶボタン（押すたびに出す／出さないが切り替わる） */
+function CategoryToggles({
+  selected,
+  onToggle,
+}: {
+  selected: MonthCategory[];
+  onToggle: (c: MonthCategory) => void;
+}) {
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-2 text-sm" role="group" aria-label="月表示に出す区分">
+      <span className="text-muted-foreground">表示</span>
+      {MONTH_CATEGORY_CHOICES.map((c) => {
+        const on = selected.includes(c);
+        const last = on && selected.length === 1;
+        return (
+          <button
+            key={c}
+            type="button"
+            aria-pressed={on}
+            disabled={last}
+            title={last ? "少なくとも1つは表示します" : undefined}
+            onClick={() => onToggle(c)}
+            className={cn(
+              "inline-flex h-8 items-center gap-1 rounded-sm px-2 sm:px-2.5",
+              on
+                ? "note note-ink font-bold disabled:cursor-default"
+                : "bg-background/70 text-muted-foreground shadow-[0_0_0_1px_hsl(var(--border))] hover:text-foreground",
+            )}
+            style={{ "--note-color": cssVar(c) } as React.CSSProperties}
+          >
+            {on ? (
+              <Check className="h-3.5 w-3.5" strokeWidth={3} />
+            ) : (
+              <span className="h-2 w-2 rounded-full" style={{ background: cssVar(c) }} />
+            )}
+            <span className="sm:hidden">{SHORT_LABELS[c]}</span>
+            <span className="hidden sm:inline">{CHOICE_LABELS[c]}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 function MonthItem({ item, index }: { item: Item; index: number }) {
   return (
@@ -27,7 +89,7 @@ function MonthItem({ item, index }: { item: Item; index: number }) {
       {item.time && (
         <span className="note-ink hidden shrink-0 font-medium tabular-nums sm:inline">{item.time}</span>
       )}
-      <span className="truncate">{item.title}</span>
+      <span className={cn("truncate", item.done && "line-through opacity-60")}>{item.title}</span>
     </span>
   );
 }
@@ -47,6 +109,8 @@ export function MonthView({
   data,
   today,
   now,
+  categories,
+  onToggleCategory,
   onOpenDay,
 }: {
   weeks: Ymd[][];
@@ -54,69 +118,89 @@ export function MonthView({
   data: ScheduleData;
   today: Ymd;
   now: Date;
+  categories: MonthCategory[];
+  onToggleCategory: (c: MonthCategory) => void;
   onOpenDay: (day: Ymd) => void;
 }) {
   const ym = month.slice(0, 7);
+  const shows = (c: MonthCategory) => categories.includes(c);
   return (
-    <div className="overflow-hidden rounded-sm bg-card shadow-[var(--note-shadow)]">
-      <div className="grid grid-cols-7 border-b text-center text-xs text-muted-foreground">
-        {HEAD.map((wd) => (
-          <div
-            key={wd}
-            className={cn("py-1.5", wd === 0 && "text-rose-500", wd === 6 && "text-sky-600")}
-          >
-            {WEEKDAY_LABELS[wd]}
-          </div>
-        ))}
-      </div>
-      <div className="grid grid-cols-7">
-        {weeks.flat().map((day, i) => {
-          const s = selectDay(data, day, today, "due-on-day");
-          // 予定 → 締め切りの順に並べる
-          const items: Item[] = [
-            ...s.event.map((e) => ({
-              key: `e-${e.id}`,
-              color: cssVar("event"),
-              time: e.all_day ? "" : eventShortTime(e, day),
-              title: e.title,
-            })),
-            ...s.deadline.active.map((t) => ({
-              key: `d-${t.id}`,
-              color: isOverdue(t.due_date!, t.due_time, now) ? OVERDUE_COLOR : cssVar("deadline"),
-              time: t.due_time ? `〆${t.due_time.slice(0, 5)}` : "〆",
-              title: t.title,
-            })),
-          ];
-          const inMonth = day.slice(0, 7) === ym;
-          const isToday = day === today;
-          return (
-            <button
-              key={day}
-              type="button"
-              onClick={() => onOpenDay(day)}
-              className={cn(
-                "flex min-h-[5.5rem] min-w-0 flex-col items-start gap-[3px] border-b border-r p-1 text-left hover:bg-foreground/[0.04] sm:min-h-[7.5rem] sm:p-1.5",
-                i % 7 === 6 && "border-r-0",
-                !inMonth && "bg-foreground/[0.03] text-muted-foreground",
-              )}
-              aria-label={`${day}の4区分を開く（予定と締め切り ${items.length}件）`}
+    <div>
+      <CategoryToggles selected={categories} onToggle={onToggleCategory} />
+      <div className="overflow-hidden rounded-sm bg-card shadow-[var(--note-shadow)]">
+        <div className="grid grid-cols-7 border-b text-center text-xs text-muted-foreground">
+          {HEAD.map((wd) => (
+            <div
+              key={wd}
+              className={cn("py-1.5", wd === 0 && "text-rose-500", wd === 6 && "text-sky-600")}
             >
-              <span
+              {WEEKDAY_LABELS[wd]}
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-7">
+          {weeks.flat().map((day, i) => {
+            const s = selectDay(data, day, today, "due-on-day");
+            // 予定 → 締め切り → 今日のタスク → 定期タスク の順に、選んだ区分だけ並べる
+            const items: Item[] = [
+              ...(shows("event") ? s.event : []).map((e) => ({
+                key: `e-${e.id}`,
+                color: cssVar("event"),
+                time: e.all_day ? "" : eventShortTime(e, day),
+                title: e.title,
+              })),
+              ...(shows("deadline") ? s.deadline.active : []).map((t) => ({
+                key: `d-${t.id}`,
+                color: isOverdue(t.due_date!, t.due_time, now) ? OVERDUE_COLOR : cssVar("deadline"),
+                time: t.due_time ? `〆${t.due_time.slice(0, 5)}` : "〆",
+                title: t.title,
+              })),
+              ...(shows("today") ? [...s.today.active, ...s.today.done] : []).map((t) => ({
+                key: `t-${t.id}`,
+                color: cssVar("today"),
+                time: "",
+                title: t.title,
+                done: t.done,
+              })),
+              ...(shows("routine") ? [...s.routine.active, ...s.routine.done] : []).map((t) => ({
+                key: `r-${t.id}`,
+                color: cssVar("routine"),
+                time: "",
+                title: t.title,
+                done: s.routine.done.includes(t),
+              })),
+            ];
+            const inMonth = day.slice(0, 7) === ym;
+            const isToday = day === today;
+            return (
+              <button
+                key={day}
+                type="button"
+                onClick={() => onOpenDay(day)}
                 className={cn(
-                  "mb-0.5 grid h-6 min-w-6 place-items-center rounded-sm px-1 text-sm font-medium tabular-nums",
-                  isToday && "bg-foreground font-bold text-background",
+                  "flex min-h-[5.5rem] min-w-0 flex-col items-start gap-[3px] border-b border-r p-1 text-left hover:bg-foreground/[0.04] sm:min-h-[7.5rem] sm:p-1.5",
+                  i % 7 === 6 && "border-r-0",
+                  !inMonth && "bg-foreground/[0.03] text-muted-foreground",
                 )}
+                aria-label={`${day}の4区分を開く（${items.length}件）`}
               >
-                {Number(day.slice(8))}
-              </span>
-              {items.slice(0, MAX_PC).map((item, idx) => (
-                <MonthItem key={item.key} item={item} index={idx} />
-              ))}
-              <More count={items.length} max={MAX_MOBILE} className="sm:hidden" />
-              <More count={items.length} max={MAX_PC} className="hidden sm:inline" />
-            </button>
-          );
-        })}
+                <span
+                  className={cn(
+                    "mb-0.5 grid h-6 min-w-6 place-items-center rounded-sm px-1 text-sm font-medium tabular-nums",
+                    isToday && "bg-foreground font-bold text-background",
+                  )}
+                >
+                  {Number(day.slice(8))}
+                </span>
+                {items.slice(0, MAX_PC).map((item, idx) => (
+                  <MonthItem key={item.key} item={item} index={idx} />
+                ))}
+                <More count={items.length} max={MAX_MOBILE} className="sm:hidden" />
+                <More count={items.length} max={MAX_PC} className="hidden sm:inline" />
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

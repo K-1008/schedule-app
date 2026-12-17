@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { resolveColors } from "@/lib/colors";
+import { resolveMonthCategories } from "@/lib/settings";
 import { hasEnvVars } from "@/lib/utils";
 import { Dashboard } from "@/components/schedule/dashboard";
 
@@ -35,8 +36,15 @@ async function DashboardLoader() {
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims?.sub) redirect("/auth/login");
 
-  // 色の設定（行がなければ初期色）
-  const { data: settings } = await supabase.from("user_settings").select("colors").maybeSingle();
+  // 色と月表示の設定（行がなければ初期値）。
+  // 列を名指しせず * で読むのは、月表示の列を足すSQLがまだでも色の設定を読めるようにするため
+  const { data: settings } = await supabase.from("user_settings").select("*").maybeSingle();
 
-  return <Dashboard initialColors={resolveColors(settings?.colors)} />;
+  return (
+    <Dashboard
+      userId={data.claims.sub}
+      initialColors={resolveColors(settings?.colors)}
+      initialMonthCategories={resolveMonthCategories(settings?.month_categories)}
+    />
+  );
 }

@@ -31,7 +31,9 @@ import {
   updateTask,
   type EventInput,
   type TaskInput,
+  saveMonthCategories,
 } from "@/lib/data";
+import { toggleMonthCategory, type MonthCategory } from "@/lib/settings";
 import { selectDay, selectSomeday, type ScheduleData } from "@/lib/schedule";
 import { createClient } from "@/lib/supabase/client";
 import type { Category, Colors, RoutineLog, ScheduleEvent, Task } from "@/lib/types";
@@ -62,7 +64,15 @@ function errorMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-export function Dashboard({ initialColors }: { initialColors: Colors }) {
+export function Dashboard({
+  userId,
+  initialColors,
+  initialMonthCategories,
+}: {
+  userId: string;
+  initialColors: Colors;
+  initialMonthCategories: MonthCategory[];
+}) {
   const router = useRouter();
 
   // ---- 時刻（1分ごとに更新。日付が変わったら「今日」も変わる） ----
@@ -97,6 +107,27 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
   };
 
   const [mobileTab, setMobileTab] = useState<Category>("today");
+
+  // ---- 月表示に出す区分（アカウントに保存） ----
+  const [monthCategories, setMonthCategories] = useState<MonthCategory[]>(initialMonthCategories);
+  const monthSaveSeq = useRef(0);
+  const monthSaved = useRef(initialMonthCategories); // 最後に保存できた値
+  const toggleMonth = (c: MonthCategory) => {
+    const next = toggleMonthCategory(monthCategories, c);
+    if (next === monthCategories) return;
+    setMonthCategories(next);
+    const seq = ++monthSaveSeq.current;
+    saveMonthCategories(userId, next).then(
+      () => {
+        if (seq === monthSaveSeq.current) monthSaved.current = next;
+      },
+      (e) => {
+        // 失敗したら、後から別の操作をしていなければ最後に保存できた値に戻す
+        if (seq === monthSaveSeq.current) setMonthCategories(monthSaved.current);
+        setError(`月表示の設定を保存できませんでした: ${errorMessage(e)}`);
+      },
+    );
+  };
 
   // ---- PCの「いつかやる」欄 ----
   // 今日の表示: 横の列として開閉（状態はブラウザに保存）
@@ -485,7 +516,16 @@ export function Dashboard({ initialColors }: { initialColors: Colors }) {
             onEditEvent={handlers.onEditEvent}
           />
         ) : (
-          <MonthView weeks={grid} month={date} data={data} today={today} now={now} onOpenDay={openDay} />
+          <MonthView
+            weeks={grid}
+            month={date}
+            data={data}
+            today={today}
+            now={now}
+            categories={monthCategories}
+            onToggleCategory={toggleMonth}
+            onOpenDay={openDay}
+          />
         )}
         </div>
         {/* PCの「いつかやる」欄: 今日の表示で開いているときは横の列 */}
