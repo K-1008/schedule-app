@@ -7,7 +7,7 @@ import { formatMd, type Ymd } from "@/lib/date";
 import { repeatLabel, weekdaysLabel, type DaySections } from "@/lib/schedule";
 import { CATEGORY_LABELS, CATEGORY_LABELS_FOR_DAY, type Category, type ScheduleEvent, type Task } from "@/lib/types";
 import { CheckCircle, ItemRow, Meta, Section } from "./section";
-import { deadlineInfo, eventTimeLabel } from "./format";
+import { deadlineInfo, eventShortTime } from "./format";
 
 export type Layout = "grid" | "columns";
 
@@ -140,7 +140,9 @@ export function DayView({
             sub={
               <Meta
                 parts={[
-                  <span key="t" className="font-medium text-foreground/80">{eventTimeLabel(e, day)}</span>,
+                  eventShortTime(e, day) && (
+                    <span key="t" className="font-medium text-foreground/80">{eventShortTime(e, day)}</span>
+                  ),
                   repeatLabel(e),
                   e.memo,
                 ]}

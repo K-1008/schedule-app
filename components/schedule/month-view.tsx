@@ -149,7 +149,7 @@ export function MonthView({
               ...(shows("event") ? s.event : []).map((e) => ({
                 key: `e-${e.id}`,
                 color: cssVar("event"),
-                time: e.all_day ? "" : eventShortTime(e, day),
+                time: eventShortTime(e, day),
                 title: e.title,
               })),
               ...(shows("deadline") ? s.deadline.active : []).map((t) => ({
