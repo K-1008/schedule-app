@@ -1,7 +1,9 @@
 /**
  * Supabase との読み書き（ブラウザ側）。RLS で自分の行だけが対象になる。
  * user_id は DB の default auth.uid() で入るので送らない。
+ * 読み取りは Claude（MCP）からも使うので、そのユーザーのクライアントを渡せる。
  */
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { addDays, jstToIso, type Ymd } from "@/lib/date";
 import type { ScheduleData } from "@/lib/schedule";
@@ -14,8 +16,11 @@ function check<T>(res: { data: T | null; error: { message: string } | null }): T
 }
 
 /** 期間 [from, to]（日本時間の日付、両端含む）の表示に必要なデータをまとめて取る */
-export async function fetchSchedule(from: Ymd, to: Ymd): Promise<ScheduleData> {
-  const supabase = createClient();
+export async function fetchSchedule(
+  from: Ymd,
+  to: Ymd,
+  supabase: SupabaseClient = createClient(),
+): Promise<ScheduleData> {
   const startIso = jstToIso(from);
   const endIso = jstToIso(addDays(to, 1));
 
@@ -23,7 +28,7 @@ export async function fetchSchedule(from: Ymd, to: Ymd): Promise<ScheduleData> {
     // 未完了のタスクすべて + 期間内（以降）に完了したタスク
     supabase.from("tasks").select("*").or(`done.eq.false,done_at.gte."${startIso}"`),
     supabase.from("routine_logs").select("*").gte("done_on", from).lte("done_on", to),
-    fetchEvents(from, to, startIso, endIso),
+    fetchEvents(supabase, from, to, startIso, endIso),
   ]);
 
   return {
@@ -34,8 +39,7 @@ export async function fetchSchedule(from: Ymd, to: Ymd): Promise<ScheduleData> {
 }
 
 /** 期間にかかる予定 + 期間より前に始まった繰り返しの予定（どの日に出るかは lib/schedule.ts で決める） */
-async function fetchEvents(from: Ymd, to: Ymd, startIso: string, endIso: string) {
-  const supabase = createClient();
+async function fetchEvents(supabase: SupabaseClient, from: Ymd, to: Ymd, startIso: string, endIso: string) {
   const inRange =
     `and(all_day.eq.true,start_date.lte.${to},end_date.gte.${from}),` +
     `and(all_day.eq.false,start_at.lt."${endIso}",end_at.gte."${startIso}")`;

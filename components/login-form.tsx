@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { safeNext } from "@/lib/safe-next";
 
 export function LoginForm({
   className,
@@ -38,8 +39,8 @@ export function LoginForm({
         password,
       });
       if (error) throw error;
-      // Update this route to redirect to an authenticated route. The user already has an active session.
-      router.push("/");
+      // ?next= があればそこへ戻る（Claudeとの接続の許可画面など。サイト内のパスだけ）
+      router.push(safeNext(new URLSearchParams(window.location.search).get("next"), window.location.origin));
       router.refresh();
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "エラーが発生しました");

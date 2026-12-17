@@ -5,12 +5,12 @@
 ## 目的
 今日のタスク・今日の予定・定期タスク・締め切りを1画面で見る個人用アプリ。
 「今日」「週」「月」の表示を切り替えられる。iPhone（PWA）とPCで使う。
-（将来）ClaudeからもMCPサーバー経由で予定やタスクを操作できる。
+ClaudeからもMCPサーバー（/api/mcp）経由で予定やタスクを操作できる。
 
 ## 技術
 Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Auth、メールとパスワードでログイン）
 テンプレートは `create-next-app -e with-supabase`。Supabaseクライアントは `lib/supabase/{client,server}.ts` を使う。
-公開は Vercel（main に push すると自動で再デプロイ）。（将来）mcp-handler
+公開は Vercel（main に push すると自動で再デプロイ）。Claude連携は mcp-handler 2.x（MCP SDK v2）+ Supabase Auth の OAuth 2.1 サーバー
 
 ## 画面のルール
 - PCは上部のボタンで2×2と4列を切り替える（最初は2×2、選んだ配置は localStorage に保存）。スマホは下部タブで区分を切り替える
@@ -41,7 +41,14 @@ Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Aut
 - .env.local はコミットしない。コミットの前に `git status` と差分で鍵が入っていないか確かめる
 - 大きな変更の前は計画を出して確認を取る
 - RLSを変えたら supabase/checks/rls_check.sql をSQL Editorで実行し、ok がすべて true か確かめる
-- 通知とMCP連携はフェーズ1では作らない
+
+## Claude連携（MCP）
+- 窓口は app/api/mcp/route.ts。ツールは lib/mcp/tools.ts（list_items / add_task / add_event / complete_task / postpone_task）、入力チェックと文章化は lib/mcp/core.ts（テストあり）
+- 本人確認は lib/mcp/auth.ts: Supabase の OAuth サーバーが発行したトークンを getClaims で確かめ、そのトークンでDBを読み書きする（RLS が効く）。トークンがなければ 401
+- /.well-known/oauth-protected-resource/api/mcp でログイン先（Supabase Auth）を知らせる。api/mcp と .well-known は proxy.ts のログイン確認から外している
+- 許可画面は app/oauth/consent（Supabase の Authorization Path）。許可・拒否は Server Action（CSRF対策。API ルートにしない）
+- ログイン後の行き先 ?next= は lib/safe-next.ts でサイト内のパスに限る
+- サイト全体を他サイトの iframe に表示させない（next.config.ts の headers）
 
 ## デザイン（手帳・方眼ノート風）
 - 下地は薄い方眼（20pxのマス目）。文字は紺のインク色、書体は Zen Maru Gothic の1書体
