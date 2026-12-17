@@ -40,6 +40,7 @@ function eventDates(e: ScheduleEvent): Partial<EventInput> {
   return { start_date: e.start_date, end_date: e.end_date, start_at: e.start_at, end_at: e.end_at };
 }
 import { toggleMonthCategory, type MonthCategory } from "@/lib/settings";
+import { useSwipe } from "./use-swipe";
 import { selectDay, selectSomeday, shiftEvent, type ScheduleData } from "@/lib/schedule";
 import { createClient } from "@/lib/supabase/client";
 import { clearCachedPages } from "@/components/service-worker";
@@ -464,6 +465,9 @@ export function Dashboard({
   // ---- 移動 ----
   const move = (dir: 1 | -1) =>
     setDate((d) => (view === "day" ? addDays(d, dir) : view === "week" ? addDays(d, 7 * dir) : addMonths(d, dir)));
+  // スマホの横スワイプで前後の日・月へ（週は週の中を横スクロールで見るので付けない）
+  const swipeOn = view === "month" || (view === "day" && mobileTab !== "someday");
+  const swipeRef = useSwipe<HTMLDivElement>(swipeOn, move);
   // 週・月の表示から、その日に追加する（まず予定として開き、編集画面で種類を変えられる）
   const addOnDay = (day: Ymd) => setEditing({ mode: "create", category: "event", defaultDate: day });
 
@@ -627,7 +631,7 @@ export function Dashboard({
         )}
 
         <div className="flex items-start gap-6">
-        <div className="min-w-0 flex-1">
+        <div ref={swipeRef} className={cn("min-w-0 flex-1", swipeOn && "touch-pan-y touch-pinch-zoom")}>
         {/* スマホで「いつか」タブを選んだとき */}
         {view === "day" && mobileTab === "someday" && somedayPanel("flex md:hidden")}
         {!data ? (
