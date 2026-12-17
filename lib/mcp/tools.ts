@@ -7,9 +7,19 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { fetchSchedule } from "@/lib/data";
 import { todayJst, type Ymd } from "@/lib/date";
-import type { Task } from "@/lib/types";
+import type { ScheduleEvent, Task } from "@/lib/types";
 import { userClient } from "./auth";
-import { buildEventRow, buildTaskRow, formatSchedule, isYmd, postponeChange, rangeDays } from "./core";
+import {
+  buildEventRow,
+  buildEventUpdate,
+  buildTaskRow,
+  eventWhen,
+  formatSchedule,
+  isYmd,
+  postponeChange,
+  rangeDays,
+  type UpdateEventInput,
+} from "./core";
 
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
 const text = (t: string): ToolResult => ({ content: [{ type: "text", text: t }] });
@@ -39,6 +49,12 @@ async function findTask(db: SupabaseClient, id: string): Promise<Task | null> {
   return data as Task | null;
 }
 
+async function findEvent(db: SupabaseClient, id: string): Promise<ScheduleEvent | null> {
+  const { data, error: err } = await db.from("events").select("*").eq("id", id).maybeSingle();
+  if (err) throw new Error(err.message);
+  return data as ScheduleEvent | null;
+}
+
 const KIND_LABEL = { today: "今日のタスク", routine: "定期タスク", deadline: "締め切り", someday: "いつかやる" } as const;
 
 export function registerTools(server: McpServer) {
@@ -48,7 +64,7 @@ export function registerTools(server: McpServer) {
       title: "予定とタスクを見る",
       description:
         "スケジュールアプリの予定・タスク・定期タスク・締め切りを日・週・月の単位で返す。日付は日本時間。" +
-        "range=day ならアプリの今日の表示と同じ4区分（今日ならいつかやるも）。各行の [id: ...] は complete_task や postpone_task に使う。",
+        "range=day ならアプリの今日の表示と同じ4区分（今日ならいつかやるも）。各行の [id: ...] はタスクなら complete_task や postpone_task、予定なら update_event や delete_event に使う。",
       inputSchema: z.object({
         range: z.enum(["day", "week", "month"]).default("day").describe("day=1日 / week=月曜始まりの1週間 / month=その月"),
         date: ymd.optional().describe("基準の日（日本時間 YYYY-MM-DD）。省略すると今日"),
@@ -173,6 +189,62 @@ export function registerTools(server: McpServer) {
       const { error: err } = await db.from("tasks").update(change.value).eq("id", task.id);
       if (err) throw new Error(err.message);
       return text(`「${task.title}」を${date}に移しました`);
+    }),
+  );
+
+  server.registerTool(
+    "update_event",
+    {
+      title: "予定を変更",
+      description:
+        "予定のタイトル・メモ・日時・繰り返しを変える。event_id は list_items の予定の [id: ...]。指定しなかった項目は今のまま。" +
+        "日時の形は add_event と同じ（日本時間。終日: YYYY-MM-DD / 時間指定: YYYY-MM-DDTHH:MM）。start だけ変えると長さを保って動かす。" +
+        "終日⇔時間指定を切り替えるときは start も指定する。繰り返しの予定は、すべての回に反映する（1回だけの変更はできない）。" +
+        "memo と repeat_until は空文字で消せる。repeat=none で繰り返しをやめる。",
+      inputSchema: z.object({
+        event_id: z.string().describe("予定の id"),
+        title: z.string().min(1).max(200).optional(),
+        memo: z.string().max(2000).optional(),
+        all_day: z.boolean().optional(),
+        start: z.string().optional().describe("終日: YYYY-MM-DD / 時間指定: YYYY-MM-DDTHH:MM（日本時間）"),
+        end: z.string().optional(),
+        repeat: z.enum(["none", "daily", "weekly", "monthly"]).optional(),
+        repeat_weekdays: weekdays.optional(),
+        repeat_until: z.string().optional().describe("繰り返しの終わりの日 YYYY-MM-DD。空文字で終わりなし"),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    withDb(async ({ event_id, ...changes }: UpdateEventInput & { event_id: string }, db) => {
+      const event = await findEvent(db, event_id);
+      if (!event) return error("その予定が見つかりません。list_items で id を確かめてください");
+      const row = buildEventUpdate(event, changes);
+      if (!row.ok) return error(row.error);
+      const { data, error: err } = await db.from("events").update(row.value).eq("id", event.id).select("*").single();
+      if (err) throw new Error(err.message);
+      const after = data as ScheduleEvent;
+      const before = `${event.title}（${eventWhen(event)}）`;
+      const now = `${after.title}（${eventWhen(after)}）`;
+      return text(`予定を変更しました: ${before} → ${now} [id: ${after.id}]`);
+    }),
+  );
+
+  server.registerTool(
+    "delete_event",
+    {
+      title: "予定を削除",
+      description:
+        "予定を削除する。event_id は list_items の予定の [id: ...]。繰り返しの予定は、すべての回が消える。元に戻せないので、消す前に内容を確かめること。",
+      inputSchema: z.object({
+        event_id: z.string().describe("予定の id"),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+    },
+    withDb(async ({ event_id }: { event_id: string }, db) => {
+      const event = await findEvent(db, event_id);
+      if (!event) return error("その予定が見つかりません。list_items で id を確かめてください");
+      const { error: err } = await db.from("events").delete().eq("id", event.id);
+      if (err) throw new Error(err.message);
+      return text(`予定「${event.title}」（${eventWhen(event)}）を削除しました`);
     }),
   );
 }

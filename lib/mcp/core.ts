@@ -211,6 +211,7 @@ export type EventRow = {
   repeat?: Repeat;
   repeat_weekdays?: number[];
   repeat_until?: Ymd | null;
+  repeat_skips?: Ymd[];
 };
 
 function parseLocal(s: string): { date: Ymd; time: string } | null {
@@ -297,4 +298,100 @@ export function postponeChange(task: Task, date: Ymd): Result<Partial<TaskRow>> 
     case "routine":
       return fail("定期タスクは曜日で決まるので、別の日には移せません");
   }
+}
+
+export type UpdateEventInput = {
+  title?: string;
+  /** 空文字でメモを消す */
+  memo?: string;
+  all_day?: boolean;
+  start?: string;
+  end?: string;
+  repeat?: Repeat;
+  repeat_weekdays?: number[];
+  /** 空文字で終わりの日を消す（ずっと繰り返す） */
+  repeat_until?: string;
+};
+
+/** 予定の今の日時を、add_event と同じ形（日本時間）の start/end にする */
+function currentRange(e: ScheduleEvent): { start: string; end: string } | null {
+  if (e.all_day) {
+    if (!e.start_date) return null;
+    return { start: e.start_date, end: e.end_date ?? e.start_date };
+  }
+  if (!e.start_at || !e.end_at) return null;
+  const s = toJst(e.start_at);
+  const t = toJst(e.end_at);
+  return { start: `${s.date}T${s.time}`, end: `${t.date}T${t.time}` };
+}
+
+/**
+ * 予定の変更内容。指定しなかった項目は今のまま。
+ * start だけ変えたときは長さ（時間指定は時間、終日は日数）を保つ（アプリのドラッグと同じ）。
+ * 繰り返しの予定はすべての回に反映する（1回だけの変更は作らない）。
+ */
+export function buildEventUpdate(e: ScheduleEvent, input: UpdateEventInput): Result<EventRow> {
+  const allDay = input.all_day ?? e.all_day;
+  const cur = currentRange(e);
+  let start = input.start;
+  let end = input.end;
+  if (allDay !== e.all_day) {
+    // 終日 ⇔ 時間指定を切り替えるときは形が変わるので start が必要
+    if (start === undefined) {
+      return fail(allDay ? "終日にするときは start（YYYY-MM-DD）も指定してください" : "時間指定にするときは start（YYYY-MM-DDTHH:MM）も指定してください");
+    }
+  } else if (cur) {
+    if (start === undefined) start = cur.start;
+    if (end === undefined) {
+      if (input.start === undefined) {
+        end = cur.end;
+      } else if (allDay) {
+        // 日数を保つ
+        end = isYmd(start) ? addDays(start, diffDays(cur.start, cur.end)) : undefined;
+      } else {
+        // 時間の長さを保つ
+        const s = parseLocal(start);
+        const os = parseLocal(cur.start);
+        const oe = parseLocal(cur.end);
+        if (s && os && oe) {
+          const len = Date.parse(jstToIso(oe.date, oe.time)) - Date.parse(jstToIso(os.date, os.time));
+          const t = toJst(new Date(Date.parse(jstToIso(s.date, s.time)) + len));
+          end = `${t.date}T${t.time}`;
+        }
+      }
+    }
+  }
+  if (start === undefined) return fail("予定の日時が読めません。start を指定してください");
+
+  const repeat = input.repeat ?? e.repeat ?? "none";
+  // 指定がなければ今の値を使う（繰り返しの種類を同じ値で渡したときも、曜日や終わりの日は消さない）
+  const sameRepeat = repeat === (e.repeat ?? "none");
+  const untilIn = input.repeat_until === "" ? undefined : input.repeat_until ?? e.repeat_until ?? undefined;
+  const built = buildEventRow({
+    title: input.title ?? e.title,
+    memo: input.memo === undefined ? e.memo ?? undefined : input.memo,
+    all_day: allDay,
+    start,
+    end,
+    repeat,
+    repeat_weekdays: input.repeat_weekdays ?? (sameRepeat ? e.repeat_weekdays : undefined),
+    repeat_until: untilIn,
+  });
+  if (!built.ok) return built;
+  const row = built.value;
+  // 繰り返しの列がまだ無いDB（e.repeat が undefined）では触らない
+  if (e.repeat !== undefined) {
+    if (repeat === "none") {
+      // 繰り返しをやめる（または元から無い）: 繰り返しの列を空にする（アプリの編集画面と同じ）
+      row.repeat = "none";
+      row.repeat_weekdays = [];
+      row.repeat_until = null;
+      row.repeat_skips = [];
+    } else {
+      // 休みにした回は、1回目より前のものを捨てる（アプリの編集画面と同じ）
+      const first = row.all_day ? row.start_date! : toJst(row.start_at!).date;
+      row.repeat_skips = (e.repeat_skips ?? []).filter((d) => d >= first);
+    }
+  }
+  return ok(row);
 }

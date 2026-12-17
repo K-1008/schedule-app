@@ -44,7 +44,7 @@ Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Aut
 - RLSを変えたら supabase/checks/rls_check.sql をSQL Editorで実行し、ok がすべて true か確かめる
 
 ## Claude連携（MCP）
-- 窓口は app/api/mcp/route.ts。ツールは lib/mcp/tools.ts（list_items / add_task / add_event / complete_task / postpone_task）、入力チェックと文章化は lib/mcp/core.ts（テストあり）
+- 窓口は app/api/mcp/route.ts。ツールは lib/mcp/tools.ts（list_items / add_task / add_event / update_event / delete_event / complete_task / postpone_task。予定の変更・削除は繰り返しならすべての回に効く）、入力チェックと文章化は lib/mcp/core.ts（テストあり）
 - 本人確認は lib/mcp/auth.ts: Supabase の OAuth サーバーが発行したトークンを getClaims で確かめ、そのトークンでDBを読み書きする（RLS が効く）。トークンがなければ 401
 - /.well-known/oauth-protected-resource/api/mcp でログイン先（Supabase Auth）を知らせる。api/mcp と .well-known は proxy.ts のログイン確認から外している
 - 許可画面は app/oauth/consent（Supabase の Authorization Path）。許可・拒否は Server Action（CSRF対策。API ルートにしない）

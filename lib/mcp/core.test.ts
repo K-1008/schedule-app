@@ -116,3 +116,56 @@ test("一覧の文章: 今日は4区分といつかやる、週は日ごと", ()
   assert.match(next, /## 12月23日\(水\)\n- ゼミ/);
   assert.match(week, /定期タスク（曜日ごと）\n- ジム/);
 });
+
+test("予定の変更: 時刻だけ変えると長さを保つ。指定しない項目は今のまま", async () => {
+  const { buildEventUpdate } = await import("./core.ts");
+  // 12/18 14:30〜15:00（日本時間）
+  const e = ev({ id: "mensetsu", title: "面接", memo: "本社", start_at: "2026-12-18T05:30:00Z", end_at: "2026-12-18T06:00:00Z", repeat: "none", repeat_weekdays: [], repeat_until: null, repeat_skips: [] });
+  const r = buildEventUpdate(e, { start: "2026-12-18T14:00" });
+  assert.ok(r.ok);
+  assert.equal(r.value.start_at, "2026-12-18T05:00:00.000Z");
+  assert.equal(r.value.end_at, "2026-12-18T05:30:00.000Z");
+  assert.equal(r.value.title, "面接");
+  assert.equal(r.value.memo, "本社");
+  assert.equal(r.value.repeat, "none");
+
+  const t = buildEventUpdate(e, { title: "最終面接", memo: "" });
+  assert.ok(t.ok);
+  assert.equal(t.value.title, "最終面接");
+  assert.equal(t.value.memo, null);
+  assert.equal(t.value.start_at, e.start_at && new Date(e.start_at).toISOString());
+
+  const bad = buildEventUpdate(e, { end: "2026-12-18T13:00" });
+  assert.equal(bad.ok, false);
+});
+
+test("予定の変更: 終日⇔時間指定は start が必要。終日の日数を保つ。繰り返しは保ち、休みは1回目より前を捨てる", async () => {
+  const { buildEventUpdate } = await import("./core.ts");
+  const trip = ev({ id: "trip", all_day: true, start_date: "2026-12-20", end_date: "2026-12-22" });
+  assert.equal(buildEventUpdate(trip, { all_day: false }).ok, false);
+  const moved = buildEventUpdate(trip, { start: "2026-12-27" });
+  assert.ok(moved.ok);
+  assert.equal(moved.value.end_date, "2026-12-29");
+
+  const weekly = ev({
+    id: "zemi", all_day: false, start_at: "2026-12-02T01:00:00Z", end_at: "2026-12-02T02:00:00Z",
+    repeat: "weekly", repeat_weekdays: [3], repeat_until: "2027-01-31", repeat_skips: ["2026-12-09", "2026-12-23"],
+  });
+  const w = buildEventUpdate(weekly, { start: "2026-12-16T11:00" });
+  assert.ok(w.ok);
+  assert.equal(w.value.repeat, "weekly");
+  assert.deepEqual(w.value.repeat_weekdays, [3]);
+  assert.equal(w.value.repeat_until, "2027-01-31");
+  assert.deepEqual(w.value.repeat_skips, ["2026-12-23"]);
+
+  const same = buildEventUpdate(weekly, { repeat: "weekly", title: "ゼミ2" });
+  assert.ok(same.ok);
+  assert.deepEqual(same.value.repeat_weekdays, [3]);
+  assert.equal(same.value.repeat_until, "2027-01-31");
+
+  const stop = buildEventUpdate(weekly, { repeat: "none" });
+  assert.ok(stop.ok);
+  assert.equal(stop.value.repeat, "none");
+  assert.deepEqual(stop.value.repeat_skips, []);
+  assert.equal(stop.value.repeat_until, null);
+});
