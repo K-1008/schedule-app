@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { cssVar, OVERDUE_COLOR } from "@/lib/colors";
 import { WEEKDAY_LABELS, weekdayOf, isOverdue, type Ymd } from "@/lib/date";
-import { selectDay, type ScheduleData } from "@/lib/schedule";
+import { isRepeating, selectDay, type ScheduleData } from "@/lib/schedule";
 import type { ScheduleEvent, Task } from "@/lib/types";
 import { dueTimeText, eventShortTime } from "./format";
 
@@ -150,7 +150,7 @@ export function WeekView({
                     label={eventShortTime(e, day)}
                     title={e.title}
                     onClick={() => onEditEvent(e)}
-                    onDragStart={() => (dragging.current = { event: e, from: day })}
+                    onDragStart={isRepeating(e) ? undefined : () => (dragging.current = { event: e, from: day })}
                     onDragEnd={endDrag}
                   />
                 ))}

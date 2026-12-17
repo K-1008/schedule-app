@@ -56,6 +56,18 @@ export type ScheduleEvent = {
   end_date: Ymd | null;
   start_at: string | null;
   end_at: string | null;
+  /** 繰り返し。列を足すSQLの実行前は無いので、無ければ none として扱う */
+  repeat?: Repeat;
+  /** 毎週のときの曜日（0=日〜6=土）。空なら1回目と同じ曜日 */
+  repeat_weekdays?: number[];
+  /** 最後の日。null ならずっと */
+  repeat_until?: Ymd | null;
+  /** 休みにした回の開始日 */
+  repeat_skips?: Ymd[];
+  /** 画面用（DBには無い）: 繰り返しの何回目か＝その回の開始日 */
+  occurrence?: Ymd;
 };
+
+export type Repeat = "none" | "daily" | "weekly" | "monthly";
 
 export type Colors = Record<Category, string>;

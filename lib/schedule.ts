@@ -2,7 +2,7 @@
  * 4区分の取り出しロジック（画面やDBに依存しない純粋な関数）
  * 日付はすべて日本時間の "YYYY-MM-DD"。
  */
-import { addDays, dayRangeIso, dueSortKey, toJst, weekdayOf, type Ymd } from "./date.ts";
+import { addDays, dayRangeIso, diffDays, dueSortKey, toJst, weekdayOf, type Ymd } from "./date.ts";
 import type { RoutineLog, ScheduleEvent, Task } from "./types.ts";
 
 export type ScheduleData = {
@@ -57,6 +57,70 @@ export function eventOnDay(event: ScheduleEvent, day: Ymd): boolean {
   const de = new Date(end).getTime();
   // 開始が日の終わりより前で、終了が日の始まりより後（長さ0の予定は開始時刻で判定）
   return s < de && (e > ds || (s === e && s >= ds));
+}
+
+/** 繰り返しかどうか（列を足すSQLの前は repeat が無い） */
+export function isRepeating(e: ScheduleEvent): boolean {
+  return !!e.repeat && e.repeat !== "none";
+}
+
+/** 予定の1回目の開始日と、何日にまたがるか（0なら1日の中） */
+function eventDays(e: ScheduleEvent): { start: Ymd; span: number } | null {
+  if (e.all_day) {
+    if (!e.start_date || !e.end_date) return null;
+    return { start: e.start_date, span: Math.max(0, diffDays(e.start_date, e.end_date)) };
+  }
+  if (!e.start_at || !e.end_at) return null;
+  const start = toJst(e.start_at).date;
+  return { start, span: Math.max(0, diffDays(start, toJst(e.end_at).date)) };
+}
+
+/** その日が繰り返しの回の開始日になるか（1回目以降・最後の日まで・休みでない・決まりに合う） */
+function startsOn(e: ScheduleEvent, first: Ymd, day: Ymd): boolean {
+  if (day < first) return false;
+  if (e.repeat_until && day > e.repeat_until) return false;
+  if (e.repeat_skips?.includes(day)) return false;
+  switch (e.repeat) {
+    case "daily":
+      return true;
+    case "weekly": {
+      const days = e.repeat_weekdays?.length ? e.repeat_weekdays : [weekdayOf(first)];
+      return days.includes(weekdayOf(day));
+    }
+    case "monthly":
+      // 31日のように無い月は飛ばす
+      return day.slice(8) === first.slice(8);
+    default:
+      return false;
+  }
+}
+
+/**
+ * その日にかかる回を返す（無ければ null）。繰り返さない予定はそのまま返す。
+ * 繰り返しの回は、1回目を日数だけずらした予定に occurrence（その回の開始日）を付けたもの。
+ */
+export function occurrenceOn(e: ScheduleEvent, day: Ymd): ScheduleEvent | null {
+  if (!isRepeating(e)) return eventOnDay(e, day) ? e : null;
+  const d = eventDays(e);
+  if (!d) return null;
+  // 日をまたぐ予定は、前の日に始まった回がその日にかかることがある
+  for (let k = 0; k <= d.span; k++) {
+    const start = addDays(day, -k);
+    if (!startsOn(e, d.start, start)) continue;
+    const occ = shiftEvent(e, diffDays(d.start, start));
+    if (eventOnDay(occ, day)) return { ...occ, occurrence: start };
+  }
+  return null;
+}
+
+/** 繰り返しの表示: "毎日" "毎週 月・木" "毎月17日" */
+export function repeatLabel(e: ScheduleEvent): string | null {
+  const d = eventDays(e);
+  if (!isRepeating(e) || !d) return null;
+  if (e.repeat === "daily") return "毎日";
+  if (e.repeat === "monthly") return `毎月${Number(d.start.slice(8))}日`;
+  const days = e.repeat_weekdays?.length ? e.repeat_weekdays : [weekdayOf(d.start)];
+  return `毎週 ${weekdaysLabel(days)}`;
 }
 
 /** 予定の並び順: 終日が先、そのあと開始時刻順 */
@@ -119,7 +183,12 @@ export function selectDay(
 
   return {
     today: { active: todayActive, done: todayDone },
-    event: data.events.filter((e) => eventOnDay(e, day)).sort(compareEvents),
+    event: data.events
+      .flatMap((e) => {
+        const o = occurrenceOn(e, day);
+        return o ? [o] : [];
+      })
+      .sort(compareEvents),
     routine: {
       active: routines.filter((t) => !logged.has(routineLogKey(t.id, day))),
       done: routines.filter((t) => logged.has(routineLogKey(t.id, day))),

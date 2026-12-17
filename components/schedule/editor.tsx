@@ -4,14 +4,22 @@ import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { cssVar } from "@/lib/colors";
-import { addDays, jstToIso, toJst, WEEKDAY_LABELS, type Ymd } from "@/lib/date";
+import { addDays, formatMd, jstToIso, toJst, weekdayOf, WEEKDAY_LABELS, type Ymd } from "@/lib/date";
 import type { EventInput, TaskInput } from "@/lib/data";
-import { CATEGORIES, type Category, type ScheduleEvent, type Task } from "@/lib/types";
+import { CATEGORIES, type Category, type Repeat, type ScheduleEvent, type Task } from "@/lib/types";
+
+const REPEAT_CHOICES: { value: Repeat; label: string }[] = [
+  { value: "none", label: "なし" },
+  { value: "daily", label: "毎日" },
+  { value: "weekly", label: "毎週" },
+  { value: "monthly", label: "毎月" },
+];
 
 export type EditTarget =
   | { mode: "create"; category: Category; defaultDate: Ymd }
   | { mode: "edit-task"; task: Task }
-  | { mode: "edit-event"; event: ScheduleEvent };
+  /** occurrence: 繰り返しの予定で、押した回の開始日 */
+  | { mode: "edit-event"; event: ScheduleEvent; occurrence?: Ymd };
 
 const TYPE_LABELS: Record<Category, string> = {
   today: "タスク",
@@ -54,6 +62,11 @@ type FormState = {
   startTime: string;
   endDate: Ymd;
   endTime: string;
+  repeat: Repeat;
+  /** 毎週の曜日。空なら開始日の曜日を使う */
+  repeatWeekdays: number[];
+  repeatUntil: Ymd | "";
+  repeatSkips: Ymd[];
 };
 
 function initialState(target: EditTarget, today: Ymd, now: Date): FormState {
@@ -71,6 +84,10 @@ function initialState(target: EditTarget, today: Ymd, now: Date): FormState {
     startTime: "10:00",
     endDate: today,
     endTime: "11:00",
+    repeat: "none",
+    repeatWeekdays: [],
+    repeatUntil: "",
+    repeatSkips: [],
   };
   if (target.mode === "create") {
     const d = target.defaultDate < today ? today : target.defaultDate;
@@ -102,9 +119,16 @@ function initialState(target: EditTarget, today: Ymd, now: Date): FormState {
     };
   }
   const e = target.event;
+  const rep = {
+    repeat: e.repeat ?? "none",
+    repeatWeekdays: e.repeat_weekdays ?? [],
+    repeatUntil: e.repeat_until ?? "",
+    repeatSkips: e.repeat_skips ?? [],
+  } as const;
   if (e.all_day) {
     return {
       ...base,
+      ...rep,
       category: "event",
       title: e.title,
       memo: e.memo ?? "",
@@ -117,6 +141,7 @@ function initialState(target: EditTarget, today: Ymd, now: Date): FormState {
   const en = toJst(e.end_at!);
   return {
     ...base,
+    ...rep,
     category: "event",
     title: e.title,
     memo: e.memo ?? "",
@@ -136,6 +161,7 @@ export function Editor({
   onSaveTask,
   onSaveEvent,
   onDelete,
+  onSkip,
 }: {
   target: EditTarget;
   today: Ymd;
@@ -144,6 +170,8 @@ export function Editor({
   onSaveTask: (input: TaskInput, id?: string) => Promise<void>;
   onSaveEvent: (input: EventInput, id?: string) => Promise<void>;
   onDelete: () => Promise<void>;
+  /** 繰り返しの予定の、その回だけを休みにする */
+  onSkip: (day: Ymd) => Promise<void>;
 }) {
   const [f, setF] = useState<FormState>(() => initialState(target, today, now));
   const [error, setError] = useState<string | null>(null);
@@ -181,16 +209,39 @@ export function Editor({
     try {
       setBusy(true);
       if (f.category === "event") {
+        const repeating = f.repeat !== "none";
+        // 繰り返しの列は、繰り返すときと、すでに列のある予定を直すときだけ送る。
+        // 新しく作る繰り返さない予定はDBの初期値に任せる（SQL実行前でも保存できるように）
+        const sendRepeat = repeating || (target.mode === "edit-event" && target.event.repeat !== undefined);
+        const repeat = {
+          repeat: f.repeat,
+          repeat_weekdays: f.repeat === "weekly" ? [...f.repeatWeekdays].sort() : [],
+          repeat_until: repeating && f.repeatUntil ? f.repeatUntil : null,
+          // 1回目より前の休みは意味がないので捨てる
+          repeat_skips: repeating ? f.repeatSkips.filter((d) => d >= f.startDate) : [],
+        };
+        if (repeating && f.repeatUntil && f.repeatUntil < f.startDate) {
+          throw new Error("繰り返しの終わりの日は開始日以降にしてください");
+        }
+        // 次の回と重なるほど長い予定は繰り返せない
+        const minutes = f.allDay
+          ? (minutesBetween(f.startDate, "00:00", f.endDate, "00:00") + 1440)
+          : minutesBetween(f.startDate, f.startTime, f.endDate, f.endTime);
+        if (repeating && minutes > (f.repeat === "daily" ? 1440 : 7 * 1440)) {
+          throw new Error(
+            f.repeat === "daily" ? "毎日繰り返す予定は1日以内の長さにしてください" : "繰り返す予定は7日以内の長さにしてください",
+          );
+        }
         let input: EventInput;
         if (f.allDay) {
           if (f.endDate < f.startDate) throw new Error("終了日は開始日以降にしてください");
-          input = { title, memo, all_day: true, start_date: f.startDate, end_date: f.endDate, start_at: null, end_at: null };
+          input = { title, memo, all_day: true, start_date: f.startDate, end_date: f.endDate, start_at: null, end_at: null, ...(sendRepeat ? repeat : {}) };
         } else {
           if (!f.startTime || !f.endTime) throw new Error("時刻を入力してください");
           const startAt = jstToIso(f.startDate, f.startTime);
           const endAt = jstToIso(f.endDate, f.endTime);
           if (endAt < startAt) throw new Error("終了は開始より後にしてください");
-          input = { title, memo, all_day: false, start_date: null, end_date: null, start_at: startAt, end_at: endAt };
+          input = { title, memo, all_day: false, start_date: null, end_date: null, start_at: startAt, end_at: endAt, ...(sendRepeat ? repeat : {}) };
         }
         await onSaveEvent(input, target.mode === "edit-event" ? target.event.id : undefined);
       } else {
@@ -227,6 +278,24 @@ export function Editor({
       setBusy(false);
     }
   };
+
+  const skip = async (day: Ymd) => {
+    try {
+      setBusy(true);
+      await onSkip(day);
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "保存に失敗しました");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // 毎週の曜日。まだ選んでいなければ開始日の曜日が入っているものとして見せる
+  const repeatDays = f.repeatWeekdays.length ? f.repeatWeekdays : [weekdayOf(f.startDate)];
+  const toggleRepeatDay = (d: number) =>
+    set({ repeatWeekdays: repeatDays.includes(d) ? repeatDays.filter((x) => x !== d) : [...repeatDays, d] });
+  const occurrence = target.mode === "edit-event" && target.event.repeat && target.event.repeat !== "none" ? target.occurrence : undefined;
 
   const toggleWeekday = (d: number) =>
     set({ weekdays: f.weekdays.includes(d) ? f.weekdays.filter((x) => x !== d) : [...f.weekdays, d] });
@@ -382,6 +451,90 @@ export function Editor({
                   <input type="time" className={cn(inputCls, "w-32")} value={f.endTime} onChange={(e) => set({ endTime: e.target.value })} required />
                 )}
               </div>
+
+              <span className="mt-2">繰り返し</span>
+              <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="繰り返し">
+                {REPEAT_CHOICES.map((c) => (
+                  <button
+                    key={c.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={f.repeat === c.value}
+                    onClick={() => set({ repeat: c.value })}
+                    className={cn(
+                      "h-9 rounded-md border px-3 text-sm",
+                      f.repeat === c.value ? "border-foreground bg-foreground font-semibold text-background" : "hover:bg-foreground/5",
+                    )}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+              {f.repeat === "weekly" && (
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="繰り返す曜日">
+                  {WEEK_ORDER.map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => toggleRepeatDay(d)}
+                      aria-pressed={repeatDays.includes(d)}
+                      className={cn(
+                        "h-10 w-10 rounded-full border text-sm",
+                        repeatDays.includes(d) ? "font-semibold text-white" : "hover:bg-foreground/5",
+                      )}
+                      style={repeatDays.includes(d) ? { background: cssVar("event"), borderColor: cssVar("event") } : undefined}
+                    >
+                      {WEEKDAY_LABELS[d]}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {f.repeat === "monthly" && (
+                <p className="text-xs text-muted-foreground">
+                  毎月{Number(f.startDate.slice(8))}日に繰り返します（その日が無い月は飛ばします）
+                </p>
+              )}
+              {f.repeat !== "none" && (
+                <>
+                  <p className="text-xs text-muted-foreground">開始の日時が1回目になります。内容や時間を変えると、すべての回に反映されます。</p>
+                  <label className="mt-1 grid gap-1.5">
+                    終わりの日（空欄ならずっと）
+                    <div className="flex gap-2">
+                      <input
+                        type="date"
+                        className={inputCls}
+                        value={f.repeatUntil}
+                        min={f.startDate}
+                        onChange={(e) => set({ repeatUntil: e.target.value })}
+                      />
+                      {f.repeatUntil && (
+                        <button type="button" onClick={() => set({ repeatUntil: "" })} className="h-10 shrink-0 rounded-md border px-3 text-xs hover:bg-foreground/5">
+                          消す
+                        </button>
+                      )}
+                    </div>
+                  </label>
+                  {f.repeatSkips.length > 0 && (
+                    <div className="grid gap-1.5">
+                      <span>休みにした日</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[...f.repeatSkips].sort().map((d) => (
+                          <button
+                            key={d}
+                            type="button"
+                            onClick={() => set({ repeatSkips: f.repeatSkips.filter((x) => x !== d) })}
+                            className="inline-flex h-8 items-center gap-1 rounded-md border px-2 text-xs hover:bg-foreground/5"
+                            aria-label={`${formatMd(d)}の休みを取り消す`}
+                          >
+                            {formatMd(d)}
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           )}
 
@@ -395,12 +548,23 @@ export function Editor({
             />
           </label>
 
+          {occurrence && (
+            <button
+              type="button"
+              onClick={() => skip(occurrence)}
+              disabled={busy}
+              className="h-10 rounded-md border px-3 text-sm hover:bg-foreground/5"
+            >
+              {formatMd(occurrence)}の回だけ休みにする
+            </button>
+          )}
+
           {error && <p className="text-sm font-medium text-[color:var(--c-overdue)]">{error}</p>}
 
           <div className="flex items-center gap-2">
             {isEdit && (
               <button type="button" onClick={remove} disabled={busy} className="h-10 rounded-md px-3 text-sm text-[color:var(--c-overdue)] hover:bg-foreground/5">
-                削除
+                {occurrence ? "すべて削除" : "削除"}
               </button>
             )}
             <button type="button" onClick={onClose} className="ml-auto h-10 rounded-md border px-4 text-sm hover:bg-foreground/5">

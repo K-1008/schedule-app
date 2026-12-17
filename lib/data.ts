@@ -5,7 +5,7 @@
 import { createClient } from "@/lib/supabase/client";
 import { addDays, jstToIso, type Ymd } from "@/lib/date";
 import type { ScheduleData } from "@/lib/schedule";
-import type { Colors, RoutineLog, ScheduleEvent, Task, TaskKind } from "@/lib/types";
+import type { Colors, Repeat, RoutineLog, ScheduleEvent, Task, TaskKind } from "@/lib/types";
 import type { MonthCategory } from "@/lib/settings";
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
@@ -23,13 +23,7 @@ export async function fetchSchedule(from: Ymd, to: Ymd): Promise<ScheduleData> {
     // 未完了のタスクすべて + 期間内（以降）に完了したタスク
     supabase.from("tasks").select("*").or(`done.eq.false,done_at.gte."${startIso}"`),
     supabase.from("routine_logs").select("*").gte("done_on", from).lte("done_on", to),
-    supabase
-      .from("events")
-      .select("*")
-      .or(
-        `and(all_day.eq.true,start_date.lte.${to},end_date.gte.${from}),` +
-          `and(all_day.eq.false,start_at.lt."${endIso}",end_at.gte."${startIso}")`,
-      ),
+    fetchEvents(from, to, startIso, endIso),
   ]);
 
   return {
@@ -37,6 +31,21 @@ export async function fetchSchedule(from: Ymd, to: Ymd): Promise<ScheduleData> {
     logs: check<RoutineLog[]>(logs),
     events: check<ScheduleEvent[]>(events),
   };
+}
+
+/** 期間にかかる予定 + 期間より前に始まった繰り返しの予定（どの日に出るかは lib/schedule.ts で決める） */
+async function fetchEvents(from: Ymd, to: Ymd, startIso: string, endIso: string) {
+  const supabase = createClient();
+  const inRange =
+    `and(all_day.eq.true,start_date.lte.${to},end_date.gte.${from}),` +
+    `and(all_day.eq.false,start_at.lt."${endIso}",end_at.gte."${startIso}")`;
+  const res = await supabase
+    .from("events")
+    .select("*")
+    .or(`${inRange},and(repeat.neq.none,or(repeat_until.is.null,repeat_until.gte.${from}))`);
+  // 繰り返しの列を足すSQLがまだなら（列が無いエラー）、繰り返し抜きで読み直す
+  if (res.error?.code === "42703") return supabase.from("events").select("*").or(inRange);
+  return res;
 }
 
 // ---------- tasks ----------
@@ -106,6 +115,11 @@ export type EventInput = {
   end_date: Ymd | null;
   start_at: string | null;
   end_at: string | null;
+  // 繰り返し（送らなければDBの初期値＝繰り返さない）
+  repeat?: Repeat;
+  repeat_weekdays?: number[];
+  repeat_until?: Ymd | null;
+  repeat_skips?: Ymd[];
 };
 
 export async function createEvent(input: EventInput): Promise<ScheduleEvent> {
@@ -113,7 +127,7 @@ export async function createEvent(input: EventInput): Promise<ScheduleEvent> {
   return check<ScheduleEvent>(await supabase.from("events").insert(input).select().single());
 }
 
-export async function updateEvent(id: string, input: EventInput): Promise<ScheduleEvent> {
+export async function updateEvent(id: string, input: Partial<EventInput>): Promise<ScheduleEvent> {
   const supabase = createClient();
   return check<ScheduleEvent>(
     await supabase.from("events").update(input).eq("id", id).select().single(),

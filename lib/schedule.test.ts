@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { selectDay, eventOnDay, weekdaysLabel, shiftEvent, type ScheduleData } from "./schedule.ts";
+import { selectDay, eventOnDay, weekdaysLabel, shiftEvent, occurrenceOn, repeatLabel, type ScheduleData } from "./schedule.ts";
 import type { ScheduleEvent, Task } from "./types.ts";
 
 const base = { user_id: "u", memo: null, weekdays: [], do_date: null, due_date: null, due_time: null, done: false, done_at: null, created_at: "2026-12-01T00:00:00Z" };
@@ -116,4 +116,51 @@ test("予定をずらす: 終日は日付、時間指定は時刻と長さを保
   assert.equal(t.start_at, "2026-12-16T14:00:00.000Z");
   assert.equal(t.end_at, "2026-12-16T16:00:00.000Z");
   assert.ok(eventOnDay(t, "2026-12-16") && eventOnDay(t, "2026-12-17"));
+});
+
+const rev = (p: Partial<ScheduleEvent>): ScheduleEvent => ({
+  id: "e", user_id: "u", title: "t", memo: null, all_day: false,
+  start_date: null, end_date: null, start_at: null, end_at: null, ...p,
+});
+
+test("繰り返し: 毎週の曜日・最後の日・休みの日", () => {
+  // 1回目 2026-12-14(月) 13:00〜14:30（日本時間）、月と木、1/31まで、12/24は休み
+  const e = rev({
+    start_at: "2026-12-14T04:00:00.000Z", end_at: "2026-12-14T05:30:00.000Z",
+    repeat: "weekly", repeat_weekdays: [1, 4], repeat_until: "2027-01-31", repeat_skips: ["2026-12-24"],
+  });
+  assert.equal(occurrenceOn(e, "2026-12-10"), null); // 1回目より前
+  assert.equal(occurrenceOn(e, "2026-12-14")?.occurrence, "2026-12-14");
+  assert.equal(occurrenceOn(e, "2026-12-15"), null); // 火曜
+  const thu = occurrenceOn(e, "2026-12-17");
+  assert.equal(thu?.start_at, "2026-12-17T04:00:00.000Z");
+  assert.equal(thu?.end_at, "2026-12-17T05:30:00.000Z");
+  assert.equal(occurrenceOn(e, "2026-12-24"), null); // 休み
+  assert.ok(occurrenceOn(e, "2027-01-28"));
+  assert.equal(occurrenceOn(e, "2027-02-01"), null); // 最後の日の後
+  assert.equal(repeatLabel(e), "毎週 月・木");
+});
+
+test("繰り返し: 毎週で曜日が空なら1回目と同じ曜日、毎月は同じ日（無い月は飛ばす）", () => {
+  const w = rev({ all_day: true, start_date: "2026-12-16", end_date: "2026-12-16", repeat: "weekly", repeat_weekdays: [] });
+  assert.ok(occurrenceOn(w, "2026-12-23"));
+  assert.equal(occurrenceOn(w, "2026-12-24"), null);
+  const m = rev({ all_day: true, start_date: "2026-12-31", end_date: "2026-12-31", repeat: "monthly" });
+  assert.ok(occurrenceOn(m, "2027-01-31"));
+  assert.equal(occurrenceOn(m, "2027-02-28"), null);
+  assert.ok(occurrenceOn(m, "2027-03-31"));
+  assert.equal(repeatLabel(m), "毎月31日");
+});
+
+test("繰り返し: 日をまたぐ回は翌日にも出る。繰り返さない予定と列の無い古い行はそのまま", () => {
+  // 毎日 22:00〜翌2:00（日本時間）
+  const night = rev({ start_at: "2026-12-14T13:00:00.000Z", end_at: "2026-12-14T17:00:00.000Z", repeat: "daily" });
+  const o = occurrenceOn(night, "2026-12-18");
+  assert.equal(o?.occurrence, "2026-12-18"); // その日に始まる回が先
+  const first = occurrenceOn(night, "2026-12-14");
+  assert.equal(first?.occurrence, "2026-12-14");
+  const legacy = rev({ all_day: true, start_date: "2026-12-17", end_date: "2026-12-19" });
+  assert.equal(occurrenceOn(legacy, "2026-12-18"), legacy);
+  assert.equal(occurrenceOn(legacy, "2026-12-20"), null);
+  assert.equal(repeatLabel(legacy), null);
 });

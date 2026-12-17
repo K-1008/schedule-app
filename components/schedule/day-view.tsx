@@ -4,7 +4,7 @@ import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { cssVar, OVERDUE_COLOR } from "@/lib/colors";
 import { formatMd, type Ymd } from "@/lib/date";
-import { weekdaysLabel, type DaySections } from "@/lib/schedule";
+import { repeatLabel, weekdaysLabel, type DaySections } from "@/lib/schedule";
 import { CATEGORY_LABELS, CATEGORY_LABELS_FOR_DAY, type Category, type ScheduleEvent, type Task } from "@/lib/types";
 import { CheckCircle, ItemRow, Meta, Section } from "./section";
 import { deadlineInfo, eventTimeLabel } from "./format";
@@ -141,6 +141,7 @@ export function DayView({
               <Meta
                 parts={[
                   <span key="t" className="font-medium text-foreground/80">{eventTimeLabel(e, day)}</span>,
+                  repeatLabel(e),
                   e.memo,
                 ]}
               />

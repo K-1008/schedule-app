@@ -22,9 +22,11 @@ Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Aut
 - 色は設定画面（/settings）で変えられ、user_settings に保存する（アカウント単位で端末共通）。色はCSS変数で一元管理する
 - 今日のタスクと定期タスクはチェックすると薄くなって消え、7秒「元に戻す」を出す。押し間違いに備え、各区分の下の「完了済み（今日）」の折りたたみからも戻せる
 - 定期タスクは weekdays（0=日〜6=土）で曜日指定し、指定曜日にだけ表示する。完了は routine_logs に記録し、次の指定曜日にまた出る
-- 未完了の今日のタスクは翌日に繰り越す（do_date が今日以前かつ未完了を表示）
+- 未完了の今日のタスクは翌日に繰り越す（do_date が今日以前かつ未完了を表示）。各行の「明日へ」で表示中の日の翌日に回せる（元に戻す付き）
+- 週表示（PC）では今日のタスク・締め切り・予定をドラッグで別の日へ動かせる（予定は時刻と長さを保つ）。定期タスク・完了済み・繰り返しの予定は動かせない
 - 締め切りは「終日」か「時刻指定」。近い順に並べる。期限切れは赤: 終日は due_date の翌日0時から、時刻指定はその時刻を過ぎたら。今日が締め切りなら期限切れにしない
 - 予定はGoogleカレンダーのように「終日」か「開始〜終了の日時」を選ぶ。複数日にまたがってよく、またがる日すべてに表示する
+- 予定は「毎日・毎週（曜日を選ぶ）・毎月（同じ日、無い月は飛ばす）」で繰り返せる。行の日時が1回目、終わりの日は任意。1回だけ「休み」にでき（repeat_skips）、内容や時間の変更はすべての回に反映する（1回だけの変更は作らない）。どの日に出るかは lib/schedule.ts の occurrenceOn で決める
 - 「いつかやる」は日付の決まっていないタスク。PCは右側に折りたためる欄（閉じると右端に細いつまみだけ残る）。今日の表示では横の列で開閉を localStorage に保存、週・月の表示ではカレンダーを縮めないよう最初は閉じておき、開くと右からかぶせて出す。スマホは下部タブの5つ目。「今日やる」で今日のタスクへ、日付を決めるときは「この日にやる」（today）か「この日までにやる」（deadline）を選んで移す。移したときも「元に戻す」を出す
 - 画面の文言は日本語
 - アイコンは app/icon.svg（4区分の色を2×2）。favicon.ico と apple-icon.png はここから作る
@@ -60,7 +62,7 @@ Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Aut
 |---|---|---|
 | tasks | id, user_id, title, memo, kind（today / routine / deadline / someday）, weekdays（int[]）, do_date（date）, due_date（date）, due_time（time、空なら終日）, done, done_at, created_at | 今日のタスク・定期タスク・締め切り・いつかやる |
 | routine_logs | id, task_id, user_id, done_on（date） | 定期タスクをその日に終えた記録（task_id + done_on で一意） |
-| events | id, user_id, title, memo, all_day（bool）, start_date, end_date（date、終日用）, start_at, end_at（timestamptz、時間指定用） | 予定 |
+| events | id, user_id, title, memo, all_day（bool）, start_date, end_date（date、終日用）, start_at, end_at（timestamptz、時間指定用）, repeat（none / daily / weekly / monthly）, repeat_weekdays（smallint[]、空なら1回目の曜日）, repeat_until（date）, repeat_skips（date[]） | 予定（繰り返しは行の日時が1回目） |
 | user_settings | user_id（主キー）, colors（jsonb）, month_categories（text[]、初期値 {event,deadline}）, updated_at | 区分ごとの色・月表示に出す区分 |
 
 colors の例: `{"today":"#8b5cf6","event":"#22c55e","routine":"#f97316","deadline":"#3b82f6"}`。行がなければ初期色。

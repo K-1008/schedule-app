@@ -35,17 +35,9 @@ import {
   saveMonthCategories,
 } from "@/lib/data";
 
-/** 予定の保存に使う列だけを取り出す */
-function eventInput(e: ScheduleEvent): EventInput {
-  return {
-    title: e.title,
-    memo: e.memo,
-    all_day: e.all_day,
-    start_date: e.start_date,
-    end_date: e.end_date,
-    start_at: e.start_at,
-    end_at: e.end_at,
-  };
+/** ドラッグで変わる日時の列だけを取り出す */
+function eventDates(e: ScheduleEvent): Partial<EventInput> {
+  return { start_date: e.start_date, end_date: e.end_date, start_at: e.start_at, end_at: e.end_at };
 }
 import { toggleMonthCategory, type MonthCategory } from "@/lib/settings";
 import { selectDay, selectSomeday, shiftEvent, type ScheduleData } from "@/lib/schedule";
@@ -341,10 +333,10 @@ export function Dashboard({
     const moved = shiftEvent(event, diffDays(fromDay, toDay));
     putEvent(moved);
     try {
-      putEvent(await updateEvent(event.id, eventInput(moved)));
+      putEvent(await updateEvent(event.id, eventDates(moved)));
       pushToast(`「${event.title}」を${formatMd(toDay)}に移しました`, async () => {
         try {
-          putEvent(await updateEvent(event.id, eventInput(event)));
+          putEvent(await updateEvent(event.id, eventDates(event)));
         } catch (e) {
           fail(e);
         }
@@ -381,6 +373,18 @@ export function Dashboard({
     const e = id ? await updateEvent(id, input) : await createEvent(input);
     putEvent(e);
   };
+  // 繰り返しの予定の1回だけを休みにする（「元に戻す」で休みを取り消す）
+  const skipOccurrence = async (event: ScheduleEvent, day: Ymd) => {
+    const skips = event.repeat_skips ?? [];
+    putEvent(await updateEvent(event.id, { repeat_skips: [...skips.filter((d) => d !== day), day] }));
+    pushToast(`「${event.title}」の${formatMd(day)}を休みにしました`, async () => {
+      try {
+        putEvent(await updateEvent(event.id, { repeat_skips: skips.filter((d) => d !== day) }));
+      } catch (e) {
+        fail(e);
+      }
+    });
+  };
   const removeEditing = async () => {
     if (!editing) return;
     if (editing.mode === "edit-task") {
@@ -395,7 +399,11 @@ export function Dashboard({
   const handlers: DayHandlers = {
     onAdd: (category) => setEditing({ mode: "create", category, defaultDate: date }),
     onEditTask: (task) => setEditing({ mode: "edit-task", task }),
-    onEditEvent: (event) => setEditing({ mode: "edit-event", event }),
+    // 繰り返しの回を押したときは、1回目（DBの行そのもの）を開き、押した回の日を覚えておく
+    onEditEvent: (event) => {
+      const base = data?.events.find((x) => x.id === event.id) ?? event;
+      setEditing({ mode: "edit-event", event: base, occurrence: event.occurrence });
+    },
     onComplete: (category, task) => complete(category, task, date),
     onUncomplete: (category, task) => uncomplete(category, task, date),
     onPostpone: (task) => postpone(task, date),
@@ -690,6 +698,7 @@ export function Dashboard({
           onSaveTask={saveTask}
           onSaveEvent={saveEvent}
           onDelete={removeEditing}
+          onSkip={(day) => (editing.mode === "edit-event" ? skipOccurrence(editing.event, day) : Promise.resolve())}
         />
       )}
     </div>
