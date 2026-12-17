@@ -7,6 +7,7 @@ import { ArrowLeft, Check } from "lucide-react";
 import { COLOR_CHOICES, DEFAULT_COLORS, OVERDUE_COLOR, colorVars } from "@/lib/colors";
 import { saveColors } from "@/lib/data";
 import { CATEGORIES, CATEGORY_LABELS, type Colors } from "@/lib/types";
+import { ThemeSelect } from "@/components/theme-select";
 
 export function SettingsForm({ userId, initialColors }: { userId: string; initialColors: Colors }) {
   const router = useRouter();
@@ -34,6 +35,12 @@ export function SettingsForm({ userId, initialColors }: { userId: string; initia
           <ArrowLeft className="h-5 w-5" />
         </Link>
         <h1 className="text-lg font-bold">設定</h1>
+      </div>
+
+      <h2 className="mb-1 font-semibold">画面の明るさ</h2>
+      <p className="mb-3 text-sm text-muted-foreground">この端末だけに保存されます。</p>
+      <div className="mb-8">
+        <ThemeSelect />
       </div>
 
       <h2 className="mb-1 font-semibold">区分ごとの色</h2>

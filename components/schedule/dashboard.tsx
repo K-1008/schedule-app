@@ -490,7 +490,7 @@ export function Dashboard({
                 }}
                 className={cn(
                   "h-8 rounded px-3.5",
-                  view === v ? "bg-background font-semibold shadow-sm" : "text-muted-foreground hover:text-foreground",
+                  view === v ? "bg-background font-semibold shadow-sm dark:bg-foreground/20" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {l}
@@ -505,7 +505,7 @@ export function Dashboard({
                   type="button"
                   onClick={() => changeLayout("grid")}
                   aria-pressed={layout === "grid"}
-                  className={cn("flex h-8 items-center gap-1 rounded px-2 text-sm", layout === "grid" ? "bg-background font-semibold shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                  className={cn("flex h-8 items-center gap-1 rounded px-2 text-sm", layout === "grid" ? "bg-background font-semibold shadow-sm dark:bg-foreground/20" : "text-muted-foreground hover:text-foreground")}
                 >
                   <Grid2x2 className="h-4 w-4" />
                   2×2
@@ -514,7 +514,7 @@ export function Dashboard({
                   type="button"
                   onClick={() => changeLayout("columns")}
                   aria-pressed={layout === "columns"}
-                  className={cn("flex h-8 items-center gap-1 rounded px-2 text-sm", layout === "columns" ? "bg-background font-semibold shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                  className={cn("flex h-8 items-center gap-1 rounded px-2 text-sm", layout === "columns" ? "bg-background font-semibold shadow-sm dark:bg-foreground/20" : "text-muted-foreground hover:text-foreground")}
                 >
                   <Columns4 className="h-4 w-4" />
                   4列

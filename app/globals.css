@@ -37,35 +37,36 @@
     --note-shadow: 0 0 0 1px hsl(220 14% 86%);
   }
   .dark {
-    --background: 200 7% 17%;
-    --foreground: 40 10% 92%;
-    --card: 200 7% 17%;
-    --card-foreground: 40 10% 92%;
-    --popover: 200 7% 17%;
-    --popover-foreground: 40 10% 92%;
-    --primary: 40 10% 92%;
-    --primary-foreground: 200 7% 14%;
-    --secondary: 200 6% 22%;
-    --secondary-foreground: 40 10% 92%;
-    --muted: 200 6% 22%;
-    --muted-foreground: 200 5% 66%;
-    --accent: 200 6% 22%;
-    --accent-foreground: 40 10% 92%;
+    /* 夜のノート: 濃い紺の下地にうっすら方眼、少し明るい紺の紙 */
+    --background: 222 30% 14%;
+    --foreground: 220 30% 91%;
+    --card: 222 30% 14%;
+    --card-foreground: 220 30% 91%;
+    --popover: 222 30% 14%;
+    --popover-foreground: 220 30% 91%;
+    --primary: 220 30% 91%;
+    --primary-foreground: 222 38% 9%;
+    --secondary: 222 22% 20%;
+    --secondary-foreground: 220 30% 91%;
+    --muted: 222 22% 20%;
+    --muted-foreground: 220 14% 66%;
+    --accent: 222 22% 20%;
+    --accent-foreground: 220 30% 91%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
-    --border: 200 5% 28%;
-    --input: 200 5% 32%;
-    --ring: 40 10% 92%;
+    --border: 222 18% 27%;
+    --input: 222 18% 34%;
+    --ring: 220 30% 91%;
     --chart-1: 220 70% 50%;
     --chart-2: 160 60% 45%;
     --chart-3: 30 80% 55%;
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
-    --board: 220 12% 10%;
-    --grid-line: hsl(220 10% 30% / 0.35);
-    --note-base: #2a2f32;
-    --note-tint: 30%;
-    --note-shadow: 0 0 0 1px hsl(200 5% 28%);
+    --board: 222 38% 9%;
+    --grid-line: hsl(220 40% 70% / 0.07);
+    --note-base: #1a2234;
+    --note-tint: 34%;
+    --note-shadow: 0 0 0 1px hsl(222 18% 27%);
   }
 }
 
@@ -113,6 +114,9 @@
   .sheet-title {
     background: linear-gradient(transparent 58%, color-mix(in srgb, var(--note-color) 45%, transparent) 58%);
     padding: 0 2px;
+  }
+  .dark .sheet-title {
+    background: linear-gradient(transparent 58%, color-mix(in srgb, var(--note-color) 55%, transparent) 58%);
   }
   /* 欄の行の区切り（点線） */
   .note-rule > * + * {

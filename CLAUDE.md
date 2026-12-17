@@ -47,6 +47,7 @@ Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Aut
 - 週・月の予定やスマホのタブは小さな付箋ラベル（`.note`：区分の色を紙に混ぜた色）
 - 同じ角丸カードを並べる・色付きの帯ヘッダー・「·」で文言をつなぐ、は使わない
 - 色・線の値は app/globals.css の変数（--board, --grid-line, --note-base, --note-tint, --note-shadow）
+- ダークモードは「夜のノート」（濃い紺の下地にうっすら方眼、少し明るい紺の紙）。値は globals.css の `.dark`。設定画面で「端末に合わせる／ライト／ダーク」を選び、端末ごとにブラウザへ保存（next-themes）
 
 ## スキルの使い分け
 - DBのテーブル・列・RLSを変える → `db-change`（あわせて `supabase-postgres-best-practices`）
