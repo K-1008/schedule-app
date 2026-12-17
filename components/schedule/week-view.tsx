@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { cssVar, OVERDUE_COLOR } from "@/lib/colors";
@@ -97,9 +97,25 @@ export function WeekView({
     if (d.event) onMoveEvent(d.event, d.from, to);
   };
 
+  // 開いたときと週を変えたときは、今日（ほかの週なら月曜）の列を左端に出す。
+  // スマホは横スクロールで3日分ずつ見るので、今日が週の後ろの方でもすぐ見えるように
+  const scroller = useRef<HTMLDivElement>(null);
+  const firstDay = days[0];
+  const focusIndex = Math.max(0, days.indexOf(today));
+  useEffect(() => {
+    const el = scroller.current;
+    const col = el?.querySelectorAll<HTMLElement>("[data-day]")[focusIndex];
+    if (!el || !col) return;
+    el.scrollTo({ left: col.offsetLeft - parseFloat(getComputedStyle(el).paddingLeft) });
+  }, [firstDay, focusIndex]);
+
   return (
-    <div className="-mx-3 overflow-x-auto px-3 pb-2">
-      <div className="grid min-w-[56rem] grid-cols-7 gap-3 pt-1">
+    // スマホ: 3日分が画面に収まる幅にし、列の切れ目で止まるようにする。PC: 7日を並べる（狭ければ横スクロール）
+    <div
+      ref={scroller}
+      className="relative -mx-3 snap-x snap-mandatory scroll-px-3 overflow-x-auto px-3 pb-2 md:snap-none"
+    >
+      <div className="grid w-[calc((100%-1.5rem)*7/3+4.5rem)] grid-cols-7 gap-3 pt-1 md:w-auto md:min-w-[56rem]">
         {days.map((day) => {
           const s = selectDay(data, day, today, "due-on-day");
           const wd = weekdayOf(day);
@@ -111,6 +127,7 @@ export function WeekView({
           return (
             <div
               key={day}
+              data-day={day}
               onDragOver={(e) => {
                 if (!dragging.current) return;
                 e.preventDefault();
@@ -122,7 +139,7 @@ export function WeekView({
                 drop(day);
               }}
               className={cn(
-                "flex min-h-[16rem] flex-col rounded-sm bg-card shadow-[var(--note-shadow)]",
+                "flex min-h-[16rem] snap-start flex-col rounded-sm bg-card shadow-[var(--note-shadow)]",
                 isToday && "border-t-4 border-foreground",
                 over === day && "outline-dashed outline-2 outline-offset-2 outline-foreground/50",
               )}
@@ -144,7 +161,7 @@ export function WeekView({
                   {WEEKDAY_LABELS[wd]}
                 </span>
                 {isToday && (
-                  <span className="ml-auto rounded-sm bg-foreground px-1 text-[11px] font-bold text-background">今日</span>
+                  <span className="ml-auto whitespace-nowrap rounded-sm bg-foreground px-1 text-[11px] font-bold text-background">今日</span>
                 )}
               </button>
               <button
