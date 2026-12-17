@@ -10,7 +10,7 @@ ClaudeからもMCPサーバー（/api/mcp）経由で予定やタスクを操作
 ## 技術
 Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Auth、メールとパスワードでログイン）
 テンプレートは `create-next-app -e with-supabase`。Supabaseクライアントは `lib/supabase/{client,server}.ts` を使う。
-公開は Vercel（main に push すると自動で再デプロイ）。Claude連携は mcp-handler 2.x（MCP SDK v2）+ Supabase Auth の OAuth 2.1 サーバー
+公開は Vercel（main に push すると自動で再デプロイ）。サーバー（関数）は Supabase（東京 ap-northeast-1）に合わせて東京 hnd1 に置く（vercel.json）。Claude連携は mcp-handler 2.x（MCP SDK v2）+ Supabase Auth の OAuth 2.1 サーバー
 
 ## 画面のルール
 - PCは上部のボタンで2×2と4列を切り替える（最初は2×2、選んだ配置は localStorage に保存）。スマホは下部タブで区分を切り替える
