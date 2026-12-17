@@ -13,12 +13,15 @@ import {
   buildEventRow,
   buildEventUpdate,
   buildTaskRow,
+  buildTaskUpdate,
   eventWhen,
   formatSchedule,
   isYmd,
   postponeChange,
   rangeDays,
+  skipChange,
   type UpdateEventInput,
+  type UpdateTaskInput,
 } from "./core";
 
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
@@ -64,7 +67,7 @@ export function registerTools(server: McpServer) {
       title: "予定とタスクを見る",
       description:
         "スケジュールアプリの予定・タスク・定期タスク・締め切りを日・週・月の単位で返す。日付は日本時間。" +
-        "range=day ならアプリの今日の表示と同じ4区分（今日ならいつかやるも）。各行の [id: ...] はタスクなら complete_task や postpone_task、予定なら update_event や delete_event に使う。",
+        "range=day ならアプリの今日の表示と同じ4区分（今日ならいつかやるも）。各行の [id: ...] はタスクなら complete_task・uncomplete_task・postpone_task・update_task・delete_task、予定なら update_event・delete_event・skip_event_occurrence に使う。",
       inputSchema: z.object({
         range: z.enum(["day", "week", "month"]).default("day").describe("day=1日 / week=月曜始まりの1週間 / month=その月"),
         date: ymd.optional().describe("基準の日（日本時間 YYYY-MM-DD）。省略すると今日"),
@@ -245,6 +248,122 @@ export function registerTools(server: McpServer) {
       const { error: err } = await db.from("events").delete().eq("id", event.id);
       if (err) throw new Error(err.message);
       return text(`予定「${event.title}」（${eventWhen(event)}）を削除しました`);
+    }),
+  );
+
+  server.registerTool(
+    "update_task",
+    {
+      title: "タスクを変更",
+      description:
+        "タスク（今日のタスク・締め切り・定期タスク・いつかやる）のタイトル・メモ・日付・時刻・曜日・種類を変える。task_id は list_items の [id: ...]。" +
+        "指定しなかった項目は今のまま。date は today ならやる日、deadline なら締め切り日。time は締め切りの時刻 HH:MM（空文字で終日）。" +
+        "weekdays は定期タスクの曜日。kind で種類を変えられる（日付は引き継ぐ）。memo は空文字で消せる。",
+      inputSchema: z.object({
+        task_id: z.string().describe("タスクの id"),
+        kind: z.enum(["today", "deadline", "routine", "someday"]).optional(),
+        title: z.string().min(1).max(200).optional(),
+        memo: z.string().max(2000).optional(),
+        date: ymd.optional(),
+        time: z.string().optional().describe("締め切りの時刻 HH:MM。空文字で終日"),
+        weekdays: weekdays.optional(),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    withDb(async ({ task_id, ...changes }: UpdateTaskInput & { task_id: string }, db, today) => {
+      const task = await findTask(db, task_id);
+      if (!task) return error("そのタスクが見つかりません。list_items で id を確かめてください");
+      const row = buildTaskUpdate(task, changes, today);
+      if (!row.ok) return error(row.error);
+      const { error: err } = await db.from("tasks").update(row.value).eq("id", task.id);
+      if (err) throw new Error(err.message);
+      return text(`${KIND_LABEL[row.value.kind]}「${row.value.title}」に変更しました [id: ${task.id}]`);
+    }),
+  );
+
+  server.registerTool(
+    "delete_task",
+    {
+      title: "タスクを削除",
+      description:
+        "タスクを1件削除する（定期タスクなら、これまでの完了の記録も消える）。task_id は list_items の [id: ...]。" +
+        "元に戻せないので、消す前に内容を確かめること。完了にするだけなら complete_task を使う。",
+      inputSchema: z.object({
+        task_id: z.string().describe("タスクの id"),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+    },
+    withDb(async ({ task_id }: { task_id: string }, db) => {
+      const task = await findTask(db, task_id);
+      if (!task) return error("そのタスクが見つかりません。list_items で id を確かめてください");
+      const { error: err } = await db.from("tasks").delete().eq("id", task.id);
+      if (err) throw new Error(err.message);
+      return text(`${KIND_LABEL[task.kind]}「${task.title}」を削除しました`);
+    }),
+  );
+
+  server.registerTool(
+    "uncomplete_task",
+    {
+      title: "タスクの完了を取り消す",
+      description:
+        "完了にしたタスクを未完了に戻す。task_id は list_items の [id: ...]（1日分の表示の「この日に完了したもの」に出る）。" +
+        "定期タスクはその日（date、省略で今日）の完了だけを取り消す。",
+      inputSchema: z.object({
+        task_id: z.string().describe("タスクの id"),
+        date: ymd.optional().describe("定期タスクの完了を取り消す日。省略で今日"),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    withDb(async ({ task_id, date }: { task_id: string; date?: string }, db, today) => {
+      const task = await findTask(db, task_id);
+      if (!task) return error("そのタスクが見つかりません。list_items で id を確かめてください");
+      if (task.kind === "routine") {
+        const day = date ?? today;
+        if (!isYmd(day)) return error(`日付は YYYY-MM-DD で指定してください: ${day}`);
+        const { data, error: err } = await db
+          .from("routine_logs")
+          .delete()
+          .eq("task_id", task.id)
+          .eq("done_on", day)
+          .select("id");
+        if (err) throw new Error(err.message);
+        if (!data?.length) return text(`定期タスク「${task.title}」は${day}に完了していません`);
+        return text(`定期タスク「${task.title}」の${day}の完了を取り消しました`);
+      }
+      if (!task.done) return text(`「${task.title}」はまだ完了していません`);
+      const { error: err } = await db.from("tasks").update({ done: false, done_at: null }).eq("id", task.id);
+      if (err) throw new Error(err.message);
+      return text(`「${task.title}」を未完了に戻しました`);
+    }),
+  );
+
+  server.registerTool(
+    "skip_event_occurrence",
+    {
+      title: "繰り返しの予定を1回だけ休みにする",
+      description:
+        "繰り返しの予定の、指定した日の回だけを休みにする（ほかの回はそのまま）。event_id は list_items の予定の [id: ...]、date はその回の日（日本時間 YYYY-MM-DD）。" +
+        "undo=true で休みを取り消す（list_items の「休み: …」に出ている日を指定）。予定そのものを消すなら delete_event。",
+      inputSchema: z.object({
+        event_id: z.string().describe("予定の id"),
+        date: ymd.describe("休みにする回の日"),
+        undo: z.boolean().default(false).describe("true なら休みを取り消す"),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    withDb(async ({ event_id, date, undo }: { event_id: string; date: string; undo: boolean }, db) => {
+      const event = await findEvent(db, event_id);
+      if (!event) return error("その予定が見つかりません。list_items で id を確かめてください");
+      const change = skipChange(event, date, undo);
+      if (!change.ok) return error(change.error);
+      const { error: err } = await db.from("events").update({ repeat_skips: change.value.repeat_skips }).eq("id", event.id);
+      if (err) throw new Error(err.message);
+      return text(
+        undo
+          ? `予定「${event.title}」の${change.value.day}の休みを取り消しました`
+          : `予定「${event.title}」の${change.value.day}の回を休みにしました`,
+      );
     }),
   );
 }

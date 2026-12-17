@@ -14,7 +14,7 @@ import {
   toJst,
   type Ymd,
 } from "../date.ts";
-import { repeatLabel, selectDay, selectSomeday, weekdaysLabel, type ScheduleData } from "../schedule.ts";
+import { isRepeating, occurrenceOn, repeatLabel, selectDay, selectSomeday, weekdaysLabel, type ScheduleData } from "../schedule.ts";
 import type { Repeat, ScheduleEvent, Task, TaskKind } from "../types.ts";
 
 export type Range = "day" | "week" | "month";
@@ -63,7 +63,8 @@ export function eventWhen(e: ScheduleEvent): string {
 
 function eventLine(e: ScheduleEvent): string {
   const rep = repeatLabel(e);
-  return `- ${e.title}（${eventWhen(e)}${rep ? `、${rep}` : ""}）${e.memo ? ` メモ: ${e.memo}` : ""} [id: ${e.id}]`;
+  const skips = rep && e.repeat_skips?.length ? `、休み: ${e.repeat_skips.map((d) => formatMd(d, false)).join("・")}` : "";
+  return `- ${e.title}（${eventWhen(e)}${rep ? `、${rep}` : ""}${skips}）${e.memo ? ` メモ: ${e.memo}` : ""} [id: ${e.id}]`;
 }
 
 function deadlineWhen(t: Task, now: Date): string {
@@ -75,6 +76,8 @@ function deadlineWhen(t: Task, now: Date): string {
 function taskLine(t: Task, extra?: string): string {
   return `- ${t.title}${extra ? `（${extra}）` : ""}${t.memo ? ` メモ: ${t.memo}` : ""} [id: ${t.id}]`;
 }
+
+const KIND_NAME: Record<TaskKind, string> = { today: "今日のタスク", routine: "定期タスク", deadline: "締め切り", someday: "いつかやる" };
 
 function block(title: string, lines: string[]): string {
   return `## ${title}\n${lines.length ? lines.join("\n") : "（なし）"}`;
@@ -93,8 +96,10 @@ function formatOneDay(data: ScheduleData, day: Ymd, today: Ymd, now: Date): stri
     block("定期タスク", s.routine.active.map((t) => taskLine(t, weekdaysLabel(t.weekdays)))),
     block("締め切り", s.deadline.active.map((t) => taskLine(t, deadlineWhen(t, now)))),
   ];
-  const doneCount = s.today.done.length + s.routine.done.length + s.deadline.done.length;
-  if (doneCount) parts.push(`（この日に完了したもの: ${doneCount}件）`);
+  const done = [...s.today.done, ...s.routine.done, ...s.deadline.done];
+  if (done.length) {
+    parts.push(block("この日に完了したもの（uncomplete_task で戻せる）", done.map((t) => taskLine(t, KIND_NAME[t.kind]))));
+  }
   if (day === today) {
     parts.push(block("いつかやる（日付なし）", selectSomeday(data, today).active.map((t) => taskLine(t))));
   }
@@ -394,4 +399,69 @@ export function buildEventUpdate(e: ScheduleEvent, input: UpdateEventInput): Res
     }
   }
   return ok(row);
+}
+
+export type UpdateTaskInput = {
+  /** 種類を変える（today / deadline / routine / someday） */
+  kind?: TaskKind;
+  title?: string;
+  /** 空文字でメモを消す */
+  memo?: string;
+  /** today ならやる日、deadline なら締め切り日 */
+  date?: string;
+  /** 締め切りの時刻 HH:MM。空文字で終日 */
+  time?: string;
+  weekdays?: number[];
+};
+
+/**
+ * タスクの変更内容。指定しなかった項目は今のまま（buildTaskRow と同じ決まりで組み立て直す）。
+ * 種類を変えたときは、日付を引き継ぐ（今日のタスクのやる日 ⇔ 締め切り日）。
+ */
+export function buildTaskUpdate(
+  t: Task,
+  input: UpdateTaskInput,
+  today: Ymd,
+): Result<TaskRow & { done?: false; done_at?: null }> {
+  const kind = input.kind ?? t.kind;
+  // 種類に合わない項目は、黙って捨てずに知らせる
+  if (input.date !== undefined && kind !== "today" && kind !== "deadline") {
+    return fail(`${KIND_NAME[kind]}には日付を付けられません。日付を決めるなら kind を today か deadline にしてください`);
+  }
+  if (input.time !== undefined && kind !== "deadline") return fail("時刻を付けられるのは締め切り（deadline）だけです");
+  if (input.weekdays !== undefined && kind !== "routine") return fail("曜日を付けられるのは定期タスク（routine）だけです");
+  const curDate = t.kind === "deadline" ? t.due_date : t.kind === "today" ? t.do_date : null;
+  const curTime = t.kind === "deadline" && t.due_time ? hm(t.due_time) : undefined;
+  const row = buildTaskRow(
+    {
+      kind,
+      title: input.title ?? t.title,
+      memo: input.memo === undefined ? t.memo ?? undefined : input.memo,
+      date: input.date ?? curDate ?? undefined,
+      time: input.time === "" ? undefined : input.time ?? curTime,
+      weekdays: input.weekdays ?? (t.weekdays?.length ? t.weekdays : undefined),
+    },
+    today,
+  );
+  if (!row.ok) return row;
+  // 種類を変えたら未完了に戻す（完了のまま定期タスクなどにすると、どの日にも出なくなるため）
+  return ok(kind !== t.kind ? { ...row.value, done: false, done_at: null } : row.value);
+}
+
+/**
+ * 繰り返しの予定の1回だけを休みにする（undo なら休みを取り消す）ときの repeat_skips。
+ * date はその回にかかる日（日をまたぐ回は、その回の開始日として記録する。アプリと同じ）。
+ */
+export function skipChange(e: ScheduleEvent, date: Ymd, undo: boolean): Result<{ repeat_skips: Ymd[]; day: Ymd }> {
+  if (!isYmd(date)) return fail(`日付は YYYY-MM-DD で指定してください: ${date}`);
+  if (!isRepeating(e)) return fail("繰り返しの予定ではありません。1回だけの予定は update_event か delete_event を使ってください");
+  const skips = e.repeat_skips ?? [];
+  if (undo) {
+    if (!skips.includes(date)) return fail(`${formatMd(date)}は休みになっていません（休みの日: ${skips.join(", ") || "なし"}）`);
+    return ok({ repeat_skips: skips.filter((d) => d !== date), day: date });
+  }
+  const o = occurrenceOn(e, date);
+  if (!o) return fail(`${formatMd(date)}にはこの予定の回がありません`);
+  const day = o.occurrence ?? date;
+  return ok({ repeat_skips: [...skips.filter((d) => d !== day), day].sort(), day });
 }

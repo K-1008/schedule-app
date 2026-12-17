@@ -169,3 +169,82 @@ test("予定の変更: 終日⇔時間指定は start が必要。終日の日�
   assert.deepEqual(stop.value.repeat_skips, []);
   assert.equal(stop.value.repeat_until, null);
 });
+
+test("タスクの変更: 指定しない項目は今のまま。種類を変えると日付を引き継ぐ", async () => {
+  const { buildTaskUpdate } = await import("./core.ts");
+  const dl = task({ id: "d", kind: "deadline", title: "レポート", memo: "3枚", due_date: "2026-12-20", due_time: "18:00:00" });
+  const t = buildTaskUpdate(dl, { title: "期末レポート" }, TODAY);
+  assert.ok(t.ok);
+  assert.equal(t.value.title, "期末レポート");
+  assert.equal(t.value.memo, "3枚");
+  assert.equal(t.value.due_date, "2026-12-20");
+  assert.equal(t.value.due_time, "18:00:00");
+
+  const allDay = buildTaskUpdate(dl, { time: "", memo: "" }, TODAY);
+  assert.ok(allDay.ok);
+  assert.equal(allDay.value.due_time, null);
+  assert.equal(allDay.value.memo, null);
+
+  const toToday = buildTaskUpdate(dl, { kind: "today" }, TODAY);
+  assert.ok(toToday.ok);
+  assert.equal(toToday.value.kind, "today");
+  assert.equal(toToday.value.do_date, "2026-12-20");
+  assert.equal(toToday.value.due_date, null);
+
+  const routine = task({ id: "r", kind: "routine", weekdays: [1, 3] });
+  const r = buildTaskUpdate(routine, { weekdays: [2] }, TODAY);
+  assert.ok(r.ok);
+  assert.deepEqual(r.value.weekdays, [2]);
+  // 種類に合わない項目は知らせる
+  assert.equal(buildTaskUpdate(task({ id: "s", kind: "someday" }), { date: "2026-12-20" }, TODAY).ok, false);
+  assert.equal(buildTaskUpdate(task({ id: "t", kind: "today", do_date: TODAY }), { time: "10:00" }, TODAY).ok, false);
+  assert.equal(buildTaskUpdate(dl, { weekdays: [1] }, TODAY).ok, false);
+  // 完了済みの種類を変えると未完了に戻す
+  const doneDl = task({ id: "dd", kind: "deadline", due_date: TODAY, done: true, done_at: "2026-12-16T01:00:00Z" });
+  const moved = buildTaskUpdate(doneDl, { kind: "routine", weekdays: [1] }, TODAY);
+  assert.ok(moved.ok);
+  assert.equal(moved.value.done, false);
+  assert.equal(moved.value.done_at, null);
+  const same = buildTaskUpdate(doneDl, { title: "x" }, TODAY);
+  assert.ok(same.ok);
+  assert.equal(same.value.done, undefined);
+  // 曜日のない定期タスクにはできない
+  assert.equal(buildTaskUpdate(task({ id: "s", kind: "someday" }), { kind: "routine" }, TODAY).ok, false);
+});
+
+test("1回だけ休み: その回の開始日を記録し、取り消せる。繰り返さない予定は不可", async () => {
+  const { skipChange } = await import("./core.ts");
+  const weekly = ev({
+    id: "zemi", start_at: "2026-12-02T01:00:00Z", end_at: "2026-12-02T02:00:00Z",
+    repeat: "weekly", repeat_weekdays: [3], repeat_until: null, repeat_skips: ["2026-12-09"],
+  });
+  const s = skipChange(weekly, "2026-12-23", false);
+  assert.ok(s.ok);
+  assert.deepEqual(s.value.repeat_skips, ["2026-12-09", "2026-12-23"]);
+  assert.equal(skipChange(weekly, "2026-12-24", false).ok, false); // 木曜は回がない
+  const u = skipChange(weekly, "2026-12-09", true);
+  assert.ok(u.ok);
+  assert.deepEqual(u.value.repeat_skips, []);
+  assert.equal(skipChange(weekly, "2026-12-16", true).ok, false); // 休みになっていない
+  assert.equal(skipChange(ev({ id: "once", start_at: "2026-12-16T01:00:00Z", end_at: "2026-12-16T02:00:00Z" }), "2026-12-16", false).ok, false);
+
+  // 日をまたぐ回は、その回の開始日で休みにする
+  const night = ev({
+    id: "night", start_at: "2026-12-02T14:00:00Z", end_at: "2026-12-02T16:00:00Z", // 水 23:00〜木 1:00
+    repeat: "weekly", repeat_weekdays: [3], repeat_until: null, repeat_skips: [],
+  });
+  const n = skipChange(night, "2026-12-17", false);
+  assert.ok(n.ok);
+  assert.equal(n.value.day, "2026-12-16");
+});
+
+test("一覧の文章: 完了したものを id 付きで出し、休みの回も出す", () => {
+  const data: ScheduleData = {
+    tasks: [task({ id: "f1", title: "洗濯", kind: "today", do_date: TODAY, done: true, done_at: "2026-12-16T01:00:00Z" })],
+    logs: [],
+    events: [ev({ id: "z", title: "ゼミ", start_at: "2026-12-02T04:00:00Z", end_at: "2026-12-02T05:00:00Z", repeat: "weekly", repeat_weekdays: [3], repeat_skips: ["2026-12-23"] })],
+  };
+  const day = formatSchedule(data, "day", TODAY, TODAY, NOW);
+  assert.match(day, /この日に完了したもの[^\n]*\n- 洗濯（今日のタスク） \[id: f1\]/);
+  assert.match(day, /ゼミ（13:00〜14:00、毎週 水、休み: 12月23日）/);
+});
