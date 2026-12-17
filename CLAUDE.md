@@ -79,4 +79,4 @@ colors の例: `{"today":"#8b5cf6","event":"#22c55e","routine":"#f97316","deadli
 - いつかやる: kind = someday、done = false（日付なし。日・週・月のどの表示にも出さない）
 
 ## 進捗
-フェーズ1（MVP）・フェーズ2（RLS確認・Vercel公開・README）完了。公開URL https://schedule-app-eight-gamma.vercel.app 。次はフェーズ3（PWA）
+フェーズ1（MVP）・フェーズ2（RLS確認・Vercel公開・README）・フェーズ3（PWA）完了。公開URL https://schedule-app-eight-gamma.vercel.app 。残りはフェーズ4（MCP）
