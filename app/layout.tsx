@@ -2,10 +2,24 @@ import type { Metadata, Viewport } from "next";
 import { Zen_Maru_Gothic } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import "./globals.css";
+import { ServiceWorker } from "@/components/service-worker";
 
 const defaultUrl = process.env.VERCEL_URL
   ? `https://${process.env.VERCEL_URL}`
   : "http://localhost:3000";
+
+// iPhone のホーム画面から開いたときの起動画面（黒い画面の代わり）。public/splash/ に機種の画面サイズごと・ライト/ダーク別に置く
+// [CSSの幅, 高さ, 倍率]。画像は app/icon.svg を方眼の下地に置いたもの
+const SPLASH_SIZES: [number, number, number][] = [
+  [440, 956, 3], [430, 932, 3], [402, 874, 3], [393, 852, 3], [428, 926, 3], [390, 844, 3],
+  [414, 896, 3], [414, 896, 2], [375, 812, 3], [414, 736, 3], [375, 667, 2],
+];
+const startupImage = SPLASH_SIZES.flatMap(([w, h, r]) =>
+  (["light", "dark"] as const).map((theme) => ({
+    url: `/splash/${theme}-${w * r}x${h * r}.png`,
+    media: `(device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${r}) and (orientation: portrait) and (prefers-color-scheme: ${theme})`,
+  })),
+);
 
 export const metadata: Metadata = {
   metadataBase: new URL(defaultUrl),
@@ -16,6 +30,7 @@ export const metadata: Metadata = {
     title: "スケジュール",
     // default: 上の時計の帯は端末のライト/ダークに合わせた色になり、画面とは重ならない
     statusBarStyle: "default",
+    startupImage,
   },
 };
 
@@ -53,6 +68,7 @@ export default function RootLayout({
         >
           {children}
         </ThemeProvider>
+        <ServiceWorker />
       </body>
     </html>
   );

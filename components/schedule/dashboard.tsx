@@ -42,6 +42,7 @@ function eventDates(e: ScheduleEvent): Partial<EventInput> {
 import { toggleMonthCategory, type MonthCategory } from "@/lib/settings";
 import { selectDay, selectSomeday, shiftEvent, type ScheduleData } from "@/lib/schedule";
 import { createClient } from "@/lib/supabase/client";
+import { clearCachedPages } from "@/components/service-worker";
 import { CATEGORY_LABELS, type Category, type Colors, type RoutineLog, type ScheduleEvent, type Task } from "@/lib/types";
 import { DayView, leavingKey, type DayHandlers, type Layout } from "./day-view";
 import { WeekView } from "./week-view";
@@ -64,6 +65,14 @@ const TAB_LABELS: Record<Category, string> = {
   someday: "いつか",
 };
 
+/** ログインが無い・切れている・取り消されたときのエラーか（通信エラーなどは false） */
+function isAuthError(e: { name?: string; status?: number }): boolean {
+  return e.name === "AuthSessionMissingError" || e.status === 401 || e.status === 403;
+}
+
+/** サーバーで取ったデータを「取ったばかり」とみなす長さ（これより古ければ端末に残した画面） */
+const FRESH_MS = 60_000;
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function errorMessage(e: unknown): string {
@@ -76,6 +85,7 @@ export function Dashboard({
   initialMonthCategories,
   initialDay,
   initialData,
+  initialAt,
 }: {
   userId: string;
   initialColors: Colors;
@@ -83,6 +93,8 @@ export function Dashboard({
   /** サーバーで先に取った「今日」の分（取れなければ null で、画面側で取る） */
   initialDay?: Ymd;
   initialData?: ScheduleData | null;
+  /** initialData をサーバーで取った時刻（端末に残した画面から開いたときは古い） */
+  initialAt?: number;
 }) {
   const router = useRouter();
 
@@ -164,8 +176,12 @@ export function Dashboard({
     view === "day" ? [date, date] : view === "week" ? [week[0], week[6]] : [grid[0][0], grid.at(-1)![6]];
 
   const [data, setData] = useState<ScheduleData | null>(initialData ?? null);
-  // サーバーで先に取った分がいまの表示期間と同じなら、最初の読み込みを省く
-  const skipFirstLoad = useRef(!!initialData && initialDay === from && initialDay === to);
+  // サーバーで先に取った分がいまの表示期間と同じで、取ったばかりなら、最初の読み込みを省く。
+  // 端末に残した画面（public/sw.js）から開いたときは古いので、すぐ読み直す
+  const skipFirstLoad = useRef(
+    !!initialData && initialDay === from && initialDay === to && Date.now() - (initialAt ?? 0) < FRESH_MS,
+  );
+  const fromCachedPage = useRef(!!initialData && !skipFirstLoad.current);
   const [error, setError] = useState<string | null>(null);
   const reqId = useRef(0);
   // 手元で変更した回数。読み込み中に変更があれば、その結果は古いので読み直す
@@ -196,8 +212,33 @@ export function Dashboard({
       skipFirstLoad.current = false;
       return;
     }
+    if (fromCachedPage.current) {
+      fromCachedPage.current = false;
+      // 端末に残した画面から開いた: ログインが切れていたらログイン画面へ（古い画面を出し続けない）
+      // 別の人の画面が残っていたら、消して開き直す
+      createClient()
+        .auth.getUser()
+        .then(
+          async ({ data: { user }, error }) => {
+            // 通信できないだけ（ログインの問題ではない）なら、そのまま読み直す（ログアウトさせない）
+            if (!user && error && !isAuthError(error)) {
+              loadRef.current();
+            } else if (!user) {
+              await clearCachedPages();
+              window.location.replace("/auth/login");
+            } else if (user.id !== userId) {
+              await clearCachedPages();
+              window.location.reload();
+            } else {
+              loadRef.current();
+            }
+          },
+          () => loadRef.current(),
+        );
+      return;
+    }
     load();
-  }, [load]);
+  }, [load, userId]);
 
   // 別の端末で変更した分を、画面に戻ってきたときに読み直す
   useEffect(() => {
@@ -444,6 +485,8 @@ export function Dashboard({
 
   const logout = async () => {
     await createClient().auth.signOut();
+    // 端末に残した画面（自分の予定が入っている）も消す
+    await clearCachedPages();
     router.push("/auth/login");
     router.refresh();
   };

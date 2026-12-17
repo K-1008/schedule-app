@@ -46,6 +46,7 @@ async function DashboardLoader() {
     fetchSchedule(today, today, supabase).catch(() => null),
   ]);
   if (!data?.claims?.sub) redirect("/auth/login");
+  const initialAt = Date.now();
 
   return (
     <Dashboard
@@ -54,6 +55,7 @@ async function DashboardLoader() {
       initialMonthCategories={resolveMonthCategories(settings?.month_categories)}
       initialDay={today}
       initialData={initialData}
+      initialAt={initialAt}
     />
   );
 }

@@ -47,8 +47,9 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const user = data?.claims;
 
+  // トップ（/）も確認する（予定の画面なので）。ここで移せば Service Worker（public/sw.js）が
+  // 「ログイン画面へ移った」と分かり、端末に残した画面を消せる
   if (
-    request.nextUrl.pathname !== "/" &&
     !user &&
     !request.nextUrl.pathname.startsWith("/login") &&
     !request.nextUrl.pathname.startsWith("/auth")

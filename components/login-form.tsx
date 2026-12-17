@@ -12,8 +12,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import Link from "next/link";
-import { useActionState } from "react";
+import { startTransition, useActionState } from "react";
 import { login } from "@/app/auth/login/actions";
+import { clearCachedPages } from "@/components/service-worker";
 
 export function LoginForm({
   className,
@@ -23,9 +24,11 @@ export function LoginForm({
   const error = state?.error ?? null;
 
   // ログインはサーバーで行う（app/auth/login/actions.ts）。行き先 ?next= はいまのURLから渡す
-  const submit = (formData: FormData) => {
+  const submit = async (formData: FormData) => {
     formData.set("next", new URLSearchParams(window.location.search).get("next") ?? "");
-    formAction(formData);
+    // 前にログインしていた人の画面が端末に残っていれば消す（public/sw.js）
+    await clearCachedPages();
+    startTransition(() => formAction(formData));
   };
 
   return (
