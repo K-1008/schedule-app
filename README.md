@@ -4,7 +4,7 @@
 
 既存のアプリには、この4つを1画面で見せるものが見つかりませんでした。そこで、今日やることを1画面で確かめられるアプリを自分で作りました。iPhoneとPCのどちらからでも、同じデータを見られます。
 
-**公開URL**: （Vercelで公開したあとにここへ書く）
+**公開URL**: https://schedule-app-eight-gamma.vercel.app
 
 ![今日の表示（PC）](docs/screenshots/day.png)
 

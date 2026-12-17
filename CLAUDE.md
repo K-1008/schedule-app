@@ -10,7 +10,7 @@
 ## 技術
 Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Auth、メールとパスワードでログイン）
 テンプレートは `create-next-app -e with-supabase`。Supabaseクライアントは `lib/supabase/{client,server}.ts` を使う。
-（将来）Vercel / mcp-handler
+公開は Vercel（main に push すると自動で再デプロイ）。（将来）mcp-handler
 
 ## 画面のルール
 - PCは上部のボタンで2×2と4列を切り替える（最初は2×2、選んだ配置は localStorage に保存）。スマホは下部タブで区分を切り替える
@@ -77,4 +77,4 @@ colors の例: `{"today":"#8b5cf6","event":"#22c55e","routine":"#f97316","deadli
 - いつかやる: kind = someday、done = false（日付なし。日・週・月のどの表示にも出さない）
 
 ## 進捗
-フェーズ1（MVP）完了（追加機能: 月表示の区分選択・明日へ・週のドラッグ・繰り返し予定・ダークモード）。次はフェーズ2（RLS見直し・Vercel公開・README）
+フェーズ1（MVP）・フェーズ2（RLS確認・Vercel公開・README）完了。公開URL https://schedule-app-eight-gamma.vercel.app 。次はフェーズ3（PWA）
