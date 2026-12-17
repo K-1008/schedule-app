@@ -81,6 +81,9 @@
       linear-gradient(var(--grid-line) 1px, transparent 1px),
       linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
     background-size: 20px 20px;
+    /* iPhoneを横にしたとき、切り欠きの下に文字が入らないようにする */
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
   }
 }
 

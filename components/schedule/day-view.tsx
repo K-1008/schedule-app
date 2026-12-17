@@ -73,7 +73,7 @@ export function DayView({
               <button
                 type="button"
                 onClick={() => handlers.onPostpone(t)}
-                className="-my-1 inline-flex h-8 shrink-0 items-center gap-0.5 rounded px-1.5 text-xs text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+                className="-my-3 inline-flex h-11 shrink-0 md:-my-1 md:h-8 items-center gap-0.5 rounded px-1.5 text-xs text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
                 aria-label={`「${t.title}」を明日に回す`}
                 title="翌日に回す"
               >

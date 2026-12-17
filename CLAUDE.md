@@ -30,6 +30,8 @@ Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Aut
 - 「いつかやる」は日付の決まっていないタスク。PCは右側に折りたためる欄（閉じると右端に細いつまみだけ残る）。今日の表示では横の列で開閉を localStorage に保存、週・月の表示ではカレンダーを縮めないよう最初は閉じておき、開くと右からかぶせて出す。スマホは下部タブの5つ目。「今日やる」で今日のタスクへ、日付を決めるときは「この日にやる」（today）か「この日までにやる」（deadline）を選んで移す。移したときも「元に戻す」を出す
 - 画面の文言は日本語
 - アイコンは app/icon.svg（4区分の色を2×2）。favicon.ico と apple-icon.png はここから作る
+- PWA: app/manifest.ts（standalone）。ホーム画面用アイコンは public/icons/（icon-192・icon-512・maskable-512、icon.svg から作る）。manifest.webmanifest はログイン前でも取れるよう proxy.ts の確認から外している
+- スマホ: 押せる所は44px以上（PCは md: で小さく戻す）。今日の表示では右下の「＋」で、いま開いている区分に追加する。下のホームバー分は env(safe-area-inset-bottom) で空ける
 
 ## 開発のルール
 - 日付は必ず Asia/Tokyo で判定する（サーバーはUTC）。日付計算は `lib/date.ts` の関数を通す。`new Date().toISOString().slice(0,10)` のようなUTC前提の書き方をしない。週は月曜始まり

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, ChevronsRight, Columns4, Grid2x2, Inbox, LogOut, Settings } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronsRight, Columns4, Grid2x2, Inbox, LogOut, Plus, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { colorVars, cssVar } from "@/lib/colors";
 import {
@@ -42,7 +42,7 @@ function eventDates(e: ScheduleEvent): Partial<EventInput> {
 import { toggleMonthCategory, type MonthCategory } from "@/lib/settings";
 import { selectDay, selectSomeday, shiftEvent, type ScheduleData } from "@/lib/schedule";
 import { createClient } from "@/lib/supabase/client";
-import type { Category, Colors, RoutineLog, ScheduleEvent, Task } from "@/lib/types";
+import { CATEGORY_LABELS, type Category, type Colors, type RoutineLog, type ScheduleEvent, type Task } from "@/lib/types";
 import { DayView, leavingKey, type DayHandlers, type Layout } from "./day-view";
 import { WeekView } from "./week-view";
 import { MonthView } from "./month-view";
@@ -489,7 +489,7 @@ export function Dashboard({
                   if (v === "day") setDate(today);
                 }}
                 className={cn(
-                  "h-8 rounded px-3.5",
+                  "h-11 min-w-11 rounded px-3.5 md:h-8 md:min-w-0",
                   view === v ? "bg-background font-semibold shadow-sm dark:bg-foreground/20" : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -521,19 +521,19 @@ export function Dashboard({
                 </button>
               </div>
             )}
-            <Link href="/settings" className="grid h-9 w-9 place-items-center rounded-md hover:bg-foreground/5" aria-label="設定">
+            <Link href="/settings" className="grid h-11 w-11 place-items-center rounded-md hover:bg-foreground/5 md:h-9 md:w-9" aria-label="設定">
               <Settings className="h-5 w-5" />
             </Link>
-            <button type="button" onClick={logout} className="grid h-9 w-9 place-items-center rounded-md hover:bg-foreground/5" aria-label="ログアウト">
+            <button type="button" onClick={logout} className="grid h-11 w-11 place-items-center rounded-md hover:bg-foreground/5 md:h-9 md:w-9" aria-label="ログアウト">
               <LogOut className="h-5 w-5" />
             </button>
           </div>
 
           <div className="flex w-full items-center gap-1">
-            <button type="button" onClick={() => move(-1)} className="grid h-9 w-9 place-items-center rounded-md hover:bg-foreground/5" aria-label="前へ">
+            <button type="button" onClick={() => move(-1)} className="grid h-11 w-11 place-items-center rounded-md hover:bg-foreground/5 md:h-9 md:w-9" aria-label="前へ">
               <ChevronLeft className="h-5 w-5" />
             </button>
-            <button type="button" onClick={() => move(1)} className="grid h-9 w-9 place-items-center rounded-md hover:bg-foreground/5" aria-label="次へ">
+            <button type="button" onClick={() => move(1)} className="grid h-11 w-11 place-items-center rounded-md hover:bg-foreground/5 md:h-9 md:w-9" aria-label="次へ">
               <ChevronRight className="h-5 w-5" />
             </button>
             {view === "day" ? (
@@ -551,7 +551,7 @@ export function Dashboard({
               <span className="ml-1 text-lg font-bold">{label}</span>
             )}
             {!showsToday && (
-              <button type="button" onClick={() => setDate(today)} className="ml-2 h-8 rounded bg-background px-2.5 text-xs shadow-sm hover:bg-background/70">
+              <button type="button" onClick={() => setDate(today)} className="ml-2 h-11 rounded bg-background px-3 text-xs shadow-sm hover:bg-background/70 md:h-8 md:px-2.5">
                 今日に戻る
               </button>
             )}
@@ -559,7 +559,7 @@ export function Dashboard({
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-3 pb-24 pt-3 md:px-5 md:pb-10 md:pt-4">
+      <main className="mx-auto max-w-7xl px-3 pb-40 pt-3 md:px-5 md:pb-10 md:pt-4">
         {error && (
           <div className="mb-3 flex items-start gap-2 rounded-md border border-[color:var(--c-overdue)] p-3 text-sm text-[color:var(--c-overdue)]">
             <span className="flex-1">{error}</span>
@@ -647,6 +647,21 @@ export function Dashboard({
           >
             {someday?.active.length ?? 0}
           </span>
+        </button>
+      )}
+
+      {/* スマホの追加ボタン: 親指の届く右下に置き、いま開いている区分に追加する */}
+      {view === "day" && (
+        <button
+          type="button"
+          onClick={() =>
+            setEditing({ mode: "create", category: mobileTab, defaultDate: mobileTab === "someday" ? today : date })
+          }
+          className="fixed right-4 z-30 grid h-14 w-14 place-items-center rounded-full bg-foreground text-background shadow-lg active:scale-95 md:hidden"
+          style={{ bottom: "calc(env(safe-area-inset-bottom) + 4.75rem)" }}
+          aria-label={`${CATEGORY_LABELS[mobileTab]}を追加`}
+        >
+          <Plus className="h-6 w-6" strokeWidth={2.5} />
         </button>
       )}
 

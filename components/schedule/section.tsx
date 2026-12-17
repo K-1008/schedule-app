@@ -53,7 +53,7 @@ export function Section({
         <button
           type="button"
           onClick={onAdd}
-          className="-my-1 ml-auto inline-flex h-9 items-center gap-1 rounded px-2 text-sm font-medium text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
+          className="-my-2 ml-auto inline-flex h-11 items-center md:-my-1 md:h-9 gap-1 rounded px-2 text-sm font-medium text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
           aria-label={`${title}を追加`}
         >
           <Plus className="h-4 w-4" />
@@ -95,7 +95,7 @@ export function CheckCircle({
       aria-checked={checked}
       aria-label={label}
       onClick={onClick}
-      className="-m-2 shrink-0 p-2"
+      className="-m-3 shrink-0 p-3 md:-m-2 md:p-2"
     >
       <span
         className="grid h-5 w-5 place-items-center rounded-[4px] border-2 bg-[var(--note-base)] transition-colors"
@@ -138,7 +138,7 @@ export function ItemRow({
       style={accent ? { boxShadow: `inset 3px 0 0 ${accent}` } : undefined}
     >
       {check}
-      <button type="button" onClick={onEdit} className="min-w-0 flex-1 text-left">
+      <button type="button" onClick={onEdit} className="-my-1 min-w-0 flex-1 py-1 text-left">
         <div className={cn("break-words text-sm", done && "text-muted-foreground line-through")}>
           {title}
         </div>

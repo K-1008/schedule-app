@@ -80,13 +80,13 @@ function SchedulePicker({
         )}
       </div>
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={onCancel} className="h-9 rounded-md border px-3 hover:bg-foreground/5">
+        <button type="button" onClick={onCancel} className="h-11 rounded-md border px-3 hover:bg-foreground/5 md:h-9">
           やめる
         </button>
         <button
           type="button"
           onClick={() => onDone(mode, date, mode === "due" && time ? time : null)}
-          className="h-9 rounded-md bg-foreground px-4 font-semibold text-background"
+          className="h-11 rounded-md bg-foreground px-4 font-semibold text-background md:h-9"
         >
           決定
         </button>
@@ -136,7 +136,7 @@ export function SomedayPanel({
           label={done ? `「${t.title}」を未完了に戻す` : `「${t.title}」を完了にする`}
           onClick={() => (done ? onUncomplete(t) : onComplete(t))}
         />
-        <button type="button" onClick={() => onEdit(t)} className="min-w-0 flex-1 text-left">
+        <button type="button" onClick={() => onEdit(t)} className="-my-1 min-w-0 flex-1 py-1 text-left">
           <div className={cn("break-words text-sm", done && "text-muted-foreground line-through")}>{t.title}</div>
           {t.memo && <div className="mt-0.5 text-xs text-muted-foreground">{t.memo}</div>}
         </button>
@@ -145,7 +145,7 @@ export function SomedayPanel({
             <button
               type="button"
               onClick={() => onDoToday(t)}
-              className="inline-flex h-8 items-center gap-1 rounded-md border px-2 text-xs hover:bg-foreground/5"
+              className="inline-flex h-11 items-center gap-1 rounded-md border px-2 text-xs hover:bg-foreground/5 md:h-8"
               aria-label={`「${t.title}」を今日やる`}
             >
               <Sun className="h-3.5 w-3.5" />
@@ -155,7 +155,7 @@ export function SomedayPanel({
               type="button"
               onClick={() => setPicking(picking === t.id ? null : t.id)}
               aria-expanded={picking === t.id}
-              className="grid h-8 w-8 place-items-center rounded-md border hover:bg-foreground/5"
+              className="grid h-11 w-11 place-items-center rounded-md border hover:bg-foreground/5 md:h-8 md:w-8"
               aria-label={`「${t.title}」の日付を決める`}
               title="日付を決める"
             >
