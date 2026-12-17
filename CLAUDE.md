@@ -51,6 +51,12 @@ Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Aut
 - ログイン後の行き先 ?next= は lib/safe-next.ts でサイト内のパスに限る
 - サイト全体を他サイトの iframe に表示させない（next.config.ts の headers）
 
+## iPhone ウィジェット（Scriptable）
+- スクリプトは widget/schedule-widget.js（1ファイル。鍵やトークンを書かない。使い方は widget/README.md）
+- 表示内容は GET /api/widget（Bearer は Supabase のログインのトークン、lib/mcp/auth.ts の verifyToken で確かめる）。中身は lib/widget.ts（selectDay を使う、テストあり）
+- 初回ログイン用に /api/widget/config が Supabase の URL と publishable キー（公開の値）を返す。api/widget と api/widget/config は proxy.ts のログイン確認から外している
+- ウィジェットはパスワードを保存しない。リフレッシュトークンを iPhone のキーチェーンに保存する
+
 ## デザイン（手帳・方眼ノート風）
 - 下地は薄い方眼（20pxのマス目）。文字は紺のインク色、書体は Zen Maru Gothic の1書体
 - 4区分の欄は `.sheet`（白い紙＋上に紺の太線）。見出しは `.sheet-title` で区分の色の蛍光ペンを引く。色は `--note-color` で渡す
@@ -87,4 +93,4 @@ colors の例: `{"today":"#8b5cf6","event":"#22c55e","routine":"#f97316","deadli
 - いつかやる: kind = someday、done = false（日付なし。日・週・月のどの表示にも出さない）
 
 ## 進捗
-フェーズ1（MVP）・フェーズ2（RLS確認・Vercel公開・README）・フェーズ3（PWA）・フェーズ4（MCP、claude.ai のカスタムコネクタで接続確認済み）完了。公開URL https://schedule-app-eight-gamma.vercel.app 。次は iPhone ウィジェット（Scriptable）
+フェーズ1（MVP）・フェーズ2（RLS確認・Vercel公開・README）・フェーズ3（PWA）・フェーズ4（MCP、claude.ai のカスタムコネクタで接続確認済み）完了。公開URL https://schedule-app-eight-gamma.vercel.app 。iPhone ウィジェット（Scriptable）を作成中
