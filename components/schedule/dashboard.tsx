@@ -74,10 +74,15 @@ export function Dashboard({
   userId,
   initialColors,
   initialMonthCategories,
+  initialDay,
+  initialData,
 }: {
   userId: string;
   initialColors: Colors;
   initialMonthCategories: MonthCategory[];
+  /** サーバーで先に取った「今日」の分（取れなければ null で、画面側で取る） */
+  initialDay?: Ymd;
+  initialData?: ScheduleData | null;
 }) {
   const router = useRouter();
 
@@ -158,7 +163,9 @@ export function Dashboard({
   const [from, to] =
     view === "day" ? [date, date] : view === "week" ? [week[0], week[6]] : [grid[0][0], grid.at(-1)![6]];
 
-  const [data, setData] = useState<ScheduleData | null>(null);
+  const [data, setData] = useState<ScheduleData | null>(initialData ?? null);
+  // サーバーで先に取った分がいまの表示期間と同じなら、最初の読み込みを省く
+  const skipFirstLoad = useRef(!!initialData && initialDay === from && initialDay === to);
   const [error, setError] = useState<string | null>(null);
   const reqId = useRef(0);
   // 手元で変更した回数。読み込み中に変更があれば、その結果は古いので読み直す
@@ -185,6 +192,10 @@ export function Dashboard({
   const loadRef = useRef(load);
   useEffect(() => {
     loadRef.current = load;
+    if (skipFirstLoad.current) {
+      skipFirstLoad.current = false;
+      return;
+    }
     load();
   }, [load]);
 

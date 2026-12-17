@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { resolveColors } from "@/lib/colors";
 import { resolveMonthCategories } from "@/lib/settings";
 import { hasEnvVars } from "@/lib/utils";
+import { fetchSchedule } from "@/lib/data";
+import { todayJst } from "@/lib/date";
 import { Dashboard } from "@/components/schedule/dashboard";
 
 export default async function Home() {
@@ -33,18 +35,25 @@ function Loading() {
 
 async function DashboardLoader() {
   const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
+  const today = todayJst();
+  // ログインの確認・設定・今日のデータを同時に取る（順に待つと、そのぶん往復が増えて遅くなる）。
+  // 設定とデータは RLS で本人の行だけなので、ログインの確認と並べてよい（未ログインなら空で、すぐ下で移動する）
+  const [{ data }, { data: settings }, initialData] = await Promise.all([
+    supabase.auth.getClaims(),
+    // 列を名指しせず * で読むのは、月表示の列を足すSQLがまだでも色の設定を読めるようにするため
+    supabase.from("user_settings").select("*").maybeSingle(),
+    // 最初に開く「今日」の分。画面が出てからスマホが取りに行くのを省く。失敗したら画面側で取り直す
+    fetchSchedule(today, today, supabase).catch(() => null),
+  ]);
   if (!data?.claims?.sub) redirect("/auth/login");
-
-  // 色と月表示の設定（行がなければ初期値）。
-  // 列を名指しせず * で読むのは、月表示の列を足すSQLがまだでも色の設定を読めるようにするため
-  const { data: settings } = await supabase.from("user_settings").select("*").maybeSingle();
 
   return (
     <Dashboard
       userId={data.claims.sub}
       initialColors={resolveColors(settings?.colors)}
       initialMonthCategories={resolveMonthCategories(settings?.month_categories)}
+      initialDay={today}
+      initialData={initialData}
     />
   );
 }

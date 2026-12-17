@@ -40,6 +40,7 @@ Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Aut
 - DBの変更は supabase/migrations/ に日付付きSQLファイルで残す（ユーザーがSQL Editorで実行する）
 - リポジトリは公開。鍵やトークンはコードに書かず環境変数から読む。secret（service_role）キーは使わない
 - .env.local はコミットしない。コミットの前に `git status` と差分で鍵が入っていないか確かめる
+- 最初に開く「今日」の分はサーバー（app/page.tsx）でログイン確認・設定と同時に取って Dashboard に渡す（画面が出てからスマホが取りに行く往復を省く）
 - 大きな変更の前は計画を出して確認を取る
 - RLSを変えたら supabase/checks/rls_check.sql をSQL Editorで実行し、ok がすべて true か確かめる
 
