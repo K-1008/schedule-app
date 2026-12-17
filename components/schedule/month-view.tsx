@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { cssVar, OVERDUE_COLOR } from "@/lib/colors";
 import { WEEKDAY_LABELS, isOverdue, type Ymd } from "@/lib/date";
 import { selectDay, type ScheduleData } from "@/lib/schedule";
-import { Check } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import { CATEGORY_LABELS } from "@/lib/types";
 import { MONTH_CATEGORY_CHOICES, type MonthCategory } from "@/lib/settings";
 import { eventShortTime } from "./format";
@@ -112,6 +112,7 @@ export function MonthView({
   categories,
   onToggleCategory,
   onOpenDay,
+  onAdd,
 }: {
   weeks: Ymd[][];
   month: Ymd; // その月の任意の日
@@ -121,6 +122,8 @@ export function MonthView({
   categories: MonthCategory[];
   onToggleCategory: (c: MonthCategory) => void;
   onOpenDay: (day: Ymd) => void;
+  /** その日に追加（編集画面を開く） */
+  onAdd: (day: Ymd) => void;
 }) {
   const ym = month.slice(0, 7);
   const shows = (c: MonthCategory) => categories.includes(c);
@@ -173,13 +176,12 @@ export function MonthView({
             const inMonth = day.slice(0, 7) === ym;
             const isToday = day === today;
             return (
+              <div key={day} className={cn("group relative min-w-0 border-b border-r", i % 7 === 6 && "border-r-0")}>
               <button
-                key={day}
                 type="button"
                 onClick={() => onOpenDay(day)}
                 className={cn(
-                  "flex min-h-[5.5rem] min-w-0 flex-col items-start gap-[3px] border-b border-r p-1 text-left hover:bg-foreground/[0.04] sm:min-h-[7.5rem] sm:p-1.5",
-                  i % 7 === 6 && "border-r-0",
+                  "flex h-full min-h-[5.5rem] w-full min-w-0 flex-col items-start gap-[3px] p-1 text-left hover:bg-foreground/[0.04] sm:min-h-[7.5rem] sm:p-1.5",
                   !inMonth && "bg-foreground/[0.03] text-muted-foreground",
                 )}
                 aria-label={`${day}の4区分を開く（${items.length}件）`}
@@ -198,6 +200,16 @@ export function MonthView({
                 <More count={items.length} max={MAX_MOBILE} className="sm:hidden" />
                 <More count={items.length} max={MAX_PC} className="hidden sm:inline" />
               </button>
+              <button
+                type="button"
+                onClick={() => onAdd(day)}
+                className="absolute right-1 top-1 hidden h-7 w-7 place-items-center rounded-sm text-muted-foreground opacity-0 hover:bg-foreground/10 hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 md:grid"
+                aria-label={`${day}に追加`}
+                title="この日に追加"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+              </div>
             );
           })}
         </div>

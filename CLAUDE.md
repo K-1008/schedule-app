@@ -31,7 +31,8 @@ Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Aut
 - 画面の文言は日本語
 - アイコンは app/icon.svg（4区分の色を2×2）。favicon.ico と apple-icon.png はここから作る
 - PWA: app/manifest.ts（standalone）。ホーム画面用アイコンは public/icons/（icon-192・icon-512・maskable-512、icon.svg から作る）。manifest.webmanifest はログイン前でも取れるよう proxy.ts の確認から外している
-- スマホ: 押せる所は44px以上（PCは md: で小さく戻す）。今日の表示では右下の「＋」で、いま開いている区分に追加する。下のホームバー分は env(safe-area-inset-bottom) で空ける
+- スマホ: 押せる所は44px以上（PCは md: で小さく戻す）。下のホームバー分は env(safe-area-inset-bottom) で空ける
+- 追加: 右下の「＋」。今日の表示（スマホのみ）はいま開いている区分に、週・月（PCも）は表示中の日に予定として開く。週は各日の見出しの「＋」、月はマスにマウスを乗せると出る「＋」でもその日に追加できる（種類は編集画面で変えられる）
 
 ## 開発のルール
 - 日付は必ず Asia/Tokyo で判定する（サーバーはUTC）。日付計算は `lib/date.ts` の関数を通す。`new Date().toISOString().slice(0,10)` のようなUTC前提の書き方をしない。週は月曜始まり

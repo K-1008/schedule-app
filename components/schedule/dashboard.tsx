@@ -412,6 +412,9 @@ export function Dashboard({
   // ---- 移動 ----
   const move = (dir: 1 | -1) =>
     setDate((d) => (view === "day" ? addDays(d, dir) : view === "week" ? addDays(d, 7 * dir) : addMonths(d, dir)));
+  // 週・月の表示から、その日に追加する（まず予定として開き、編集画面で種類を変えられる）
+  const addOnDay = (day: Ymd) => setEditing({ mode: "create", category: "event", defaultDate: day });
+
   const openDay = (day: Ymd) => {
     setDate(day);
     setView("day");
@@ -593,6 +596,7 @@ export function Dashboard({
             today={today}
             now={now}
             onOpenDay={openDay}
+            onAdd={addOnDay}
             onEditTask={handlers.onEditTask}
             onEditEvent={handlers.onEditEvent}
             onMoveTask={dragTask}
@@ -608,6 +612,7 @@ export function Dashboard({
             categories={monthCategories}
             onToggleCategory={toggleMonth}
             onOpenDay={openDay}
+            onAdd={addOnDay}
           />
         )}
         </div>
@@ -650,20 +655,23 @@ export function Dashboard({
         </button>
       )}
 
-      {/* スマホの追加ボタン: 親指の届く右下に置き、いま開いている区分に追加する */}
-      {view === "day" && (
-        <button
-          type="button"
-          onClick={() =>
-            setEditing({ mode: "create", category: mobileTab, defaultDate: mobileTab === "someday" ? today : date })
-          }
-          className="fixed right-4 z-30 grid h-14 w-14 place-items-center rounded-full bg-foreground text-background shadow-lg active:scale-95 md:hidden"
-          style={{ bottom: "calc(env(safe-area-inset-bottom) + 4.75rem)" }}
-          aria-label={`${CATEGORY_LABELS[mobileTab]}を追加`}
-        >
-          <Plus className="h-6 w-6" strokeWidth={2.5} />
-        </button>
-      )}
+      {/* 追加ボタン: 親指の届く右下。今日の表示（スマホ）はいま開いている区分に、週・月は表示中の日に予定として追加（種類は編集画面で変えられる） */}
+      <button
+        type="button"
+        onClick={() =>
+          view === "day"
+            ? setEditing({ mode: "create", category: mobileTab, defaultDate: mobileTab === "someday" ? today : date })
+            : addOnDay(date)
+        }
+        className={cn(
+          "fixed right-4 z-30 grid h-14 w-14 place-items-center rounded-full bg-foreground text-background shadow-lg active:scale-95 md:right-6",
+          view === "day" && "md:hidden",
+        )}
+        style={{ bottom: view === "day" ? "calc(env(safe-area-inset-bottom) + 4.75rem)" : "calc(env(safe-area-inset-bottom) + 1.25rem)" }}
+        aria-label={view === "day" ? `${CATEGORY_LABELS[mobileTab]}を追加` : "追加"}
+      >
+        <Plus className="h-6 w-6" strokeWidth={2.5} />
+      </button>
 
       {/* スマホの下部タブ（今日の表示のときだけ） */}
       {view === "day" && (
