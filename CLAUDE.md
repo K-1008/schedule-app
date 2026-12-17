@@ -38,6 +38,7 @@ Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Aut
 - リポジトリは公開。鍵やトークンはコードに書かず環境変数から読む。secret（service_role）キーは使わない
 - .env.local はコミットしない。コミットの前に `git status` と差分で鍵が入っていないか確かめる
 - 大きな変更の前は計画を出して確認を取る
+- RLSを変えたら supabase/checks/rls_check.sql をSQL Editorで実行し、ok がすべて true か確かめる
 - 通知とMCP連携はフェーズ1では作らない
 
 ## デザイン（手帳・方眼ノート風）
