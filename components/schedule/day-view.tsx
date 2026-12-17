@@ -103,7 +103,7 @@ export function DayView({
     <div
       className={cn(
         "grid grid-cols-1 gap-4",
-        layout === "grid" ? "note-tilt md:grid-cols-2 md:gap-6" : "md:grid-cols-4 md:gap-4",
+        layout === "grid" ? "md:grid-cols-2 md:gap-5" : "md:grid-cols-4 md:gap-4",
       )}
     >
       {taskSection("today")}

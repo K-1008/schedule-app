@@ -43,17 +43,17 @@ export function Section({
 }) {
   return (
     <section
-      className={cn("note flex min-h-[12rem] flex-col", className)}
+      className={cn("sheet flex min-h-[12rem] flex-col", className)}
       style={{ "--note-color": cssVar(category) } as React.CSSProperties}
       aria-label={title}
     >
       <header className="flex items-baseline gap-2 px-4 pb-1 pt-3">
-        <h2 className="note-ink text-[1.05rem] font-bold">{title}</h2>
-        <span className="note-ink text-sm tabular-nums opacity-80">{count}</span>
+        <h2 className="sheet-title text-[1.05rem] font-bold">{title}</h2>
+        <span className="text-sm tabular-nums text-muted-foreground">{count}</span>
         <button
           type="button"
           onClick={onAdd}
-          className="note-ink -my-1 ml-auto inline-flex h-9 items-center gap-1 rounded px-2 text-sm font-medium hover:bg-black/5 dark:hover:bg-white/10"
+          className="-my-1 ml-auto inline-flex h-9 items-center gap-1 rounded px-2 text-sm font-medium text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
           aria-label={`${title}を追加`}
         >
           <Plus className="h-4 w-4" />
@@ -67,7 +67,7 @@ export function Section({
       )}
       {doneCount > 0 && (
         <details className="mt-auto px-1 pb-1 text-sm">
-          <summary className="cursor-pointer select-none rounded px-3 py-2 text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10">
+          <summary className="cursor-pointer select-none rounded px-3 py-2 text-muted-foreground hover:bg-foreground/5">
             完了済み（{doneCount}）
           </summary>
           <ul className="note-rule">{done}</ul>

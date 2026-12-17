@@ -37,13 +37,13 @@ Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Aut
 - 大きな変更の前は計画を出して確認を取る
 - 通知とMCP連携はフェーズ1では作らない
 
-## デザイン（付箋ボード風）
-- 画面はボード（薄いグレー）に付箋を貼った見た目。区分の欄は `.note`（区分の色を紙に混ぜた色＋少し浮いた影）、色は `--note-color` で渡す
-- 文字は Zen Maru Gothic の1書体。見出しは `.note-ink`（区分の色を濃くした色）
-- 行の区切りは点線（`.note-rule`）。チェックは角丸の四角
-- 週・月の表示は白い紙のカードやカレンダーを貼り、中の予定は小さな付箋ラベル
+## デザイン（手帳・方眼ノート風）
+- 下地は薄い方眼（20pxのマス目）。文字は紺のインク色、書体は Zen Maru Gothic の1書体
+- 4区分の欄は `.sheet`（白い紙＋上に紺の太線）。見出しは `.sheet-title` で区分の色の蛍光ペンを引く。色は `--note-color` で渡す
+- 欄の行の区切りは点線（`.note-rule`）。チェックは角丸の四角
+- 週・月の予定やスマホのタブは小さな付箋ラベル（`.note`：区分の色を紙に混ぜた色）
 - 同じ角丸カードを並べる・色付きの帯ヘッダー・「·」で文言をつなぐ、は使わない
-- 色・影の値は app/globals.css の変数（--board, --note-base, --note-tint, --note-shadow）
+- 色・線の値は app/globals.css の変数（--board, --grid-line, --note-base, --note-tint, --note-shadow）
 
 ## スキルの使い分け
 - DBのテーブル・列・RLSを変える → `db-change`（あわせて `supabase-postgres-best-practices`）
