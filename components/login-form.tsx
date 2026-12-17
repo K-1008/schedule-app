@@ -1,7 +1,6 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -13,40 +12,20 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { safeNext } from "@/lib/safe-next";
+import { useActionState } from "react";
+import { login } from "@/app/auth/login/actions";
 
 export function LoginForm({
   className,
   ...props
 }: React.ComponentPropsWithoutRef<"div">) {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const router = useRouter();
+  const [state, formAction, isLoading] = useActionState(login, null);
+  const error = state?.error ?? null;
 
-  const handleLogin = async (e: React.SubmitEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const supabase = createClient();
-    setIsLoading(true);
-    setError(null);
-
-    try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-      if (error) throw error;
-      // ?next= があればそこへ戻る（Claudeとの接続の許可画面など。サイト内のパスだけ）
-      router.push(safeNext(new URLSearchParams(window.location.search).get("next"), window.location.origin));
-      router.refresh();
-    } catch (error: unknown) {
-      setError(error instanceof Error ? error.message : "エラーが発生しました");
-    } finally {
-      setIsLoading(false);
-    }
+  // ログインはサーバーで行う（app/auth/login/actions.ts）。行き先 ?next= はいまのURLから渡す
+  const submit = (formData: FormData) => {
+    formData.set("next", new URLSearchParams(window.location.search).get("next") ?? "");
+    formAction(formData);
   };
 
   return (
@@ -59,17 +38,18 @@ export function LoginForm({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleLogin}>
+          <form action={submit}>
             <div className="flex flex-col gap-6">
               <div className="grid gap-2">
                 <Label htmlFor="email">メールアドレス</Label>
                 <Input
                   id="email"
+                  name="email"
                   type="email"
+                  autoComplete="email"
+                  defaultValue={state?.email}
                   placeholder="m@example.com"
                   required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
                 />
               </div>
               <div className="grid gap-2">
@@ -84,10 +64,10 @@ export function LoginForm({
                 </div>
                 <Input
                   id="password"
+                  name="password"
                   type="password"
+                  autoComplete="current-password"
                   required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
                 />
               </div>
               {error && <p className="text-sm text-red-500">{error}</p>}

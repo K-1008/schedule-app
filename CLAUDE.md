@@ -49,6 +49,7 @@ Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Aut
 - /.well-known/oauth-protected-resource/api/mcp でログイン先（Supabase Auth）を知らせる。api/mcp と .well-known は proxy.ts のログイン確認から外している
 - 許可画面は app/oauth/consent（Supabase の Authorization Path）。許可・拒否は Server Action（CSRF対策。API ルートにしない）
 - ログイン後の行き先 ?next= は lib/safe-next.ts でサイト内のパスに限る
+- ログインは Server Action（app/auth/login/actions.ts）。Cookie をサーバーの応答で付ける（JavaScript で付けた Cookie は iPhone の Safari が7日ほどで消すため）
 - サイト全体を他サイトの iframe に表示させない（next.config.ts の headers）
 
 ## iPhone ウィジェット（Scriptable）
