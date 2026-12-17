@@ -76,4 +76,4 @@ colors の例: `{"today":"#8b5cf6","event":"#22c55e","routine":"#f97316","deadli
 - いつかやる: kind = someday、done = false（日付なし。日・週・月のどの表示にも出さない）
 
 ## 進捗
-フェーズ1（MVP）実装済み・動作確認待ち（Supabase接続での確認はユーザーが行う）
+フェーズ1（MVP）完了（追加機能: 月表示の区分選択・明日へ・週のドラッグ・繰り返し予定・ダークモード）。次はフェーズ2（RLS見直し・Vercel公開・README）
