@@ -143,6 +143,7 @@ export function DayView({
         emptyText={emptyText}
         done={taskRows(category, s.done, true)}
         doneCount={s.done.length}
+        compact={layout === "columns"}
       >
         {taskRows(category, s.active, false)}
         {reviewRows(reviews)}
@@ -166,6 +167,7 @@ export function DayView({
         className={vis("event")}
         isEmpty={sections.event.length === 0}
         emptyText="予定はありません"
+        compact={layout === "columns"}
       >
         {sections.event.map((e) => (
           <ItemRow
