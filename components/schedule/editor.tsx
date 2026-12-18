@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { cssVar } from "@/lib/colors";
@@ -174,16 +174,39 @@ export function Editor({
   onSkip: (day: Ymd) => Promise<void>;
 }) {
   const [f, setF] = useState<FormState>(() => initialState(target, today, now));
+  // 開いたときの中身。これと違えば入力途中とみなし、閉じる前に確かめる
+  const [initialJson] = useState(() => JSON.stringify(f));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (patch: Partial<FormState>) => setF((s) => ({ ...s, ...patch }));
   const isEdit = target.mode !== "create";
 
+  // 入力途中で閉じそうになったら確かめる（iPhone の下から出る画面は、上の暗い所に指が触れやすい）
+  const dirty = JSON.stringify(f) !== initialJson;
+  const requestClose = () => {
+    if (busy) return;
+    if (dirty && !window.confirm("入力した内容を破棄して閉じますか？")) return;
+    onClose();
+  };
+  const requestCloseRef = useRef(requestClose);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    requestCloseRef.current = requestClose;
+  });
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && requestCloseRef.current();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, []);
+
+  // 開いている間は後ろの画面をスクロールさせない
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
 
   // Googleカレンダーと同じく、開始を動かしたら終了も同じだけずらす
   const changeStart = (date: Ymd, time: string) => {
@@ -311,7 +334,7 @@ export function Editor({
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+      onMouseDown={(e) => e.target === e.currentTarget && requestClose()}
     >
       <form
         onSubmit={submit}
@@ -323,7 +346,7 @@ export function Editor({
       >
         <div className="mb-3 flex items-center">
           <h2 className="text-lg font-semibold">{isEdit ? "編集" : "追加"}</h2>
-          <button type="button" onClick={onClose} className="ml-auto rounded-md p-2 hover:bg-foreground/5" aria-label="閉じる">
+          <button type="button" onClick={requestClose} className="-mr-2 ml-auto grid h-11 w-11 place-items-center rounded-md hover:bg-foreground/5 md:h-9 md:w-9" aria-label="閉じる">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -336,7 +359,7 @@ export function Editor({
                 type="button"
                 onClick={() => set({ category: c })}
                 className={cn(
-                  "h-9 rounded-full border px-3 text-sm",
+                  "h-11 rounded-full border px-3.5 text-sm md:h-9",
                   f.category === c ? "font-semibold text-white" : "hover:bg-foreground/5",
                 )}
                 style={f.category === c ? { background: cssVar(c), borderColor: cssVar(c) } : { borderColor: cssVar(c) }}
@@ -355,7 +378,7 @@ export function Editor({
               value={f.title}
               onChange={(e) => set({ title: e.target.value })}
               maxLength={200}
-              autoFocus
+              autoFocus={!isEdit}
               required
             />
           </label>
@@ -384,7 +407,7 @@ export function Editor({
                     onClick={() => toggleWeekday(d)}
                     aria-pressed={f.weekdays.includes(d)}
                     className={cn(
-                      "h-10 w-10 rounded-full border text-sm",
+                      "h-11 w-11 rounded-full border text-sm md:h-10 md:w-10",
                       f.weekdays.includes(d) ? "font-semibold text-white" : "hover:bg-foreground/5",
                     )}
                     style={f.weekdays.includes(d) ? { background: cssVar("routine"), borderColor: cssVar("routine") } : undefined}
@@ -399,7 +422,7 @@ export function Editor({
                   { label: "平日", v: [1, 2, 3, 4, 5] },
                   { label: "土日", v: [0, 6] },
                 ].map((p) => (
-                  <button key={p.label} type="button" onClick={() => set({ weekdays: p.v })} className="rounded border px-2 py-1 hover:bg-foreground/5">
+                  <button key={p.label} type="button" onClick={() => set({ weekdays: p.v })} className="h-11 rounded border px-3 hover:bg-foreground/5 md:h-8 md:px-2">
                     {p.label}
                   </button>
                 ))}
@@ -462,7 +485,7 @@ export function Editor({
                     aria-checked={f.repeat === c.value}
                     onClick={() => set({ repeat: c.value })}
                     className={cn(
-                      "h-9 rounded-md border px-3 text-sm",
+                      "h-11 rounded-md border px-3.5 text-sm md:h-9",
                       f.repeat === c.value ? "border-foreground bg-foreground font-semibold text-background" : "hover:bg-foreground/5",
                     )}
                   >
@@ -479,7 +502,7 @@ export function Editor({
                       onClick={() => toggleRepeatDay(d)}
                       aria-pressed={repeatDays.includes(d)}
                       className={cn(
-                        "h-10 w-10 rounded-full border text-sm",
+                        "h-11 w-11 rounded-full border text-sm md:h-10 md:w-10",
                         repeatDays.includes(d) ? "font-semibold text-white" : "hover:bg-foreground/5",
                       )}
                       style={repeatDays.includes(d) ? { background: cssVar("event"), borderColor: cssVar("event") } : undefined}
@@ -523,7 +546,7 @@ export function Editor({
                             key={d}
                             type="button"
                             onClick={() => set({ repeatSkips: f.repeatSkips.filter((x) => x !== d) })}
-                            className="inline-flex h-8 items-center gap-1 rounded-md border px-2 text-xs hover:bg-foreground/5"
+                            className="inline-flex h-11 items-center gap-1 rounded-md border px-3 text-xs hover:bg-foreground/5 md:h-8 md:px-2"
                             aria-label={`${formatMd(d)}の休みを取り消す`}
                           >
                             {formatMd(d)}
@@ -553,7 +576,7 @@ export function Editor({
               type="button"
               onClick={() => skip(occurrence)}
               disabled={busy}
-              className="h-10 rounded-md border px-3 text-sm hover:bg-foreground/5"
+              className="h-11 rounded-md border px-3 text-sm hover:bg-foreground/5 md:h-10"
             >
               {formatMd(occurrence)}の回だけ休みにする
             </button>
@@ -563,14 +586,14 @@ export function Editor({
 
           <div className="flex items-center gap-2">
             {isEdit && (
-              <button type="button" onClick={remove} disabled={busy} className="h-10 rounded-md px-3 text-sm text-[color:var(--c-overdue)] hover:bg-foreground/5">
+              <button type="button" onClick={remove} disabled={busy} className="h-11 rounded-md px-3 text-sm text-[color:var(--c-overdue)] hover:bg-foreground/5 md:h-10">
                 {occurrence ? "すべて削除" : "削除"}
               </button>
             )}
-            <button type="button" onClick={onClose} className="ml-auto h-10 rounded-md border px-4 text-sm hover:bg-foreground/5">
+            <button type="button" onClick={requestClose} className="ml-auto h-11 rounded-md border px-4 text-sm hover:bg-foreground/5 md:h-10">
               キャンセル
             </button>
-            <button type="submit" disabled={busy} className="h-10 rounded-md bg-foreground px-5 text-sm font-semibold text-background disabled:opacity-50">
+            <button type="submit" disabled={busy} className="h-11 rounded-md bg-foreground px-5 md:h-10 text-sm font-semibold text-background disabled:opacity-50">
               {busy ? "保存中…" : "保存"}
             </button>
           </div>

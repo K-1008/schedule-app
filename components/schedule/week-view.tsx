@@ -155,7 +155,7 @@ export function WeekView({
                 <span
                   className={cn(
                     "text-xs",
-                    wd === 0 ? "text-rose-500" : wd === 6 ? "text-sky-600" : "text-muted-foreground",
+                    wd === 0 ? "text-rose-500 dark:text-rose-400" : wd === 6 ? "text-sky-600 dark:text-sky-400" : "text-muted-foreground",
                   )}
                 >
                   {WEEKDAY_LABELS[wd]}

@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, ChevronsRight, Columns4, Grid2x2, Inbox, LogOut, Plus, Settings } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronsRight, Columns4, Grid2x2, Inbox, Plus, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { colorVars, cssVar } from "@/lib/colors";
 import {
@@ -97,7 +96,6 @@ export function Dashboard({
   /** initialData をサーバーで取った時刻（端末に残した画面から開いたときは古い） */
   initialAt?: number;
 }) {
-  const router = useRouter();
 
   // ---- 時刻（1分ごとに更新。日付が変わったら「今日」も変わる） ----
   const [now, setNow] = useState(() => new Date());
@@ -177,6 +175,10 @@ export function Dashboard({
     view === "day" ? [date, date] : view === "week" ? [week[0], week[6]] : [grid[0][0], grid.at(-1)![6]];
 
   const [data, setData] = useState<ScheduleData | null>(initialData ?? null);
+  // data がどの期間の分か。切り替えた直後は前の期間のままなので、そのまま出すと
+  // 「予定が無い」ように見える。違う間は薄くして「読み込み中」を出す
+  const [loadedRange, setLoadedRange] = useState(initialData && initialDay ? `${initialDay}:${initialDay}` : "");
+  const loading = !!data && loadedRange !== `${from}:${to}`;
   // サーバーで先に取った分がいまの表示期間と同じで、取ったばかりなら、最初の読み込みを省く。
   // 端末に残した画面（public/sw.js）から開いたときは古いので、すぐ読み直す
   const skipFirstLoad = useRef(
@@ -199,11 +201,27 @@ export function Dashboard({
         return;
       }
       setData(d);
+      setLoadedRange(`${from}:${to}`);
       setError(null);
     } catch (e) {
-      if (id === reqId.current) setError(`データを読み込めませんでした: ${errorMessage(e)}`);
+      if (id !== reqId.current) return;
+      setError(
+        typeof navigator !== "undefined" && !navigator.onLine
+          ? "オフラインです。電波の届く所で「再読み込み」を押してください。"
+          : `データを読み込めませんでした: ${errorMessage(e)}`,
+      );
     }
   }, [from, to]);
+
+  // 電波が戻ったら、読み込めなかった分を自動で読み直す
+  useEffect(() => {
+    const onOnline = () => {
+      setError(null);
+      loadRef.current();
+    };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, []);
 
   // 「元に戻す」などあとから呼ばれる処理が、常に今の表示期間で読み直せるようにする
   const loadRef = useRef(load);
@@ -487,14 +505,6 @@ export function Dashboard({
         : formatYm(date);
   const showsToday = today >= from && today <= to && (view !== "month" || date.slice(0, 7) === today.slice(0, 7));
 
-  const logout = async () => {
-    await createClient().auth.signOut();
-    // 端末に残した画面（自分の予定が入っている）も消す
-    await clearCachedPages();
-    router.push("/auth/login");
-    router.refresh();
-  };
-
   const sections = data ? selectDay(data, date, today) : null;
   const someday = data ? selectSomeday(data, today) : null;
   const somedayIsOpen = view === "day" ? somedayDayOpen : somedayOverlayOpen;
@@ -535,7 +545,7 @@ export function Dashboard({
           <div className="flex rounded-md bg-foreground/[0.07] p-0.5 text-sm" role="tablist" aria-label="表示の切り替え">
             {(
               [
-                ["day", "今日"],
+                ["day", "日"],
                 ["week", "週"],
                 ["month", "月"],
               ] as const
@@ -586,9 +596,6 @@ export function Dashboard({
             <Link href="/settings" className="grid h-11 w-11 place-items-center rounded-md hover:bg-foreground/5 md:h-9 md:w-9" aria-label="設定">
               <Settings className="h-5 w-5" />
             </Link>
-            <button type="button" onClick={logout} className="grid h-11 w-11 place-items-center rounded-md hover:bg-foreground/5 md:h-9 md:w-9" aria-label="ログアウト">
-              <LogOut className="h-5 w-5" />
-            </button>
           </div>
 
           <div className="flex w-full items-center gap-1">
@@ -623,16 +630,37 @@ export function Dashboard({
 
       <main className="mx-auto max-w-7xl px-3 pb-40 pt-3 md:px-5 md:pb-10 md:pt-4">
         {error && (
-          <div className="mb-3 flex items-start gap-2 rounded-md border border-[color:var(--c-overdue)] p-3 text-sm text-[color:var(--c-overdue)]">
-            <span className="flex-1">{error}</span>
-            <button type="button" onClick={() => setError(null)} className="underline">
-              閉じる
-            </button>
+          <div role="alert" className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-[color:var(--c-overdue)] p-3 text-sm text-[color:var(--c-overdue)]">
+            <span className="min-w-0 flex-1 basis-60">{error}</span>
+            <span className="-my-2 ml-auto flex">
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  loadRef.current();
+                }}
+                className="h-11 rounded px-3 font-semibold underline md:h-8"
+              >
+                再読み込み
+              </button>
+              <button type="button" onClick={() => setError(null)} className="h-11 rounded px-3 underline md:h-8">
+                閉じる
+              </button>
+            </span>
           </div>
+        )}
+        {loading && (
+          <p role="status" className="pointer-events-none fixed left-1/2 top-28 z-40 -translate-x-1/2 rounded-full bg-foreground px-3 py-1 text-xs text-background shadow">
+            読み込み中…
+          </p>
         )}
 
         <div className="flex items-start gap-6">
-        <div ref={swipeRef} className={cn("min-w-0 flex-1", swipeOn && "touch-pan-y touch-pinch-zoom")}>
+        <div
+          ref={swipeRef}
+          aria-busy={loading}
+          className={cn("min-w-0 flex-1 transition-opacity", swipeOn && "touch-pan-y touch-pinch-zoom", loading && "opacity-40")}
+        >
         {/* スマホで「いつか」タブを選んだとき */}
         {view === "day" && mobileTab === "someday" && somedayPanel("flex md:hidden")}
         {!data ? (

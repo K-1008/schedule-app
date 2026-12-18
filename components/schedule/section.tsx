@@ -1,6 +1,8 @@
 "use client";
 
-import { Check, Plus } from "lucide-react";
+import { Children, useState } from "react";
+import { Check, ChevronDown, ChevronUp, Plus } from "lucide-react";
+import { useRowLimit } from "@/lib/row-limit";
 import { cn } from "@/lib/utils";
 import { cssVar } from "@/lib/colors";
 import type { Category } from "@/lib/types";
@@ -29,6 +31,7 @@ export function Section({
   isEmpty,
   done,
   doneCount = 0,
+  limitRows = true,
 }: {
   category: Category;
   title: string;
@@ -40,7 +43,15 @@ export function Section({
   isEmpty: boolean;
   done?: React.ReactNode;
   doneCount?: number;
+  /** 件数が多いとき途中で畳むか（いつかやるの一覧は畳まない） */
+  limitRows?: boolean;
 }) {
+  // 件数が多いときは最初の数件だけ出し、残りは「すべて表示」で開く（件数は設定画面で端末ごとに選ぶ）
+  const limit = useRowLimit();
+  const [expanded, setExpanded] = useState(false);
+  const rows = Children.toArray(children);
+  const hidden = limitRows && limit > 0 && !expanded ? Math.max(0, rows.length - limit) : 0;
+  const shown = hidden > 0 ? rows.slice(0, limit) : rows;
   return (
     <section
       className={cn("sheet flex min-h-[12rem] flex-col", className)}
@@ -63,11 +74,33 @@ export function Section({
       {isEmpty ? (
         <p className="px-4 py-6 text-sm text-muted-foreground">{emptyText}</p>
       ) : (
-        <ul className="note-rule px-1">{children}</ul>
+        <>
+          <ul className="note-rule px-1">{shown}</ul>
+          {(hidden > 0 || (limitRows && expanded && limit > 0 && rows.length > limit)) && (
+            <button
+              type="button"
+              onClick={() => setExpanded((v) => !v)}
+              aria-expanded={expanded}
+              className="mx-1 flex h-11 items-center justify-center gap-1 rounded text-sm font-medium text-muted-foreground hover:bg-foreground/5 hover:text-foreground md:h-9"
+            >
+              {expanded ? (
+                <>
+                  <ChevronUp className="h-4 w-4" />
+                  少なく表示
+                </>
+              ) : (
+                <>
+                  <ChevronDown className="h-4 w-4" />
+                  すべて表示（あと{hidden}件）
+                </>
+              )}
+            </button>
+          )}
+        </>
       )}
       {doneCount > 0 && (
         <details className="mt-auto px-1 pb-1 text-sm">
-          <summary className="cursor-pointer select-none rounded px-3 py-2 text-muted-foreground hover:bg-foreground/5">
+          <summary className="cursor-pointer select-none rounded px-3 py-3 text-muted-foreground hover:bg-foreground/5 md:py-2">
             完了済み（{doneCount}）
           </summary>
           <ul className="note-rule">{done}</ul>
