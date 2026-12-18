@@ -46,7 +46,7 @@ import { clearCachedPages } from "@/components/service-worker";
 import { CATEGORY_LABELS, type Category, type Colors, type RoutineLog, type ScheduleEvent, type Task } from "@/lib/types";
 import { DayView, leavingKey, type DayHandlers, type Layout } from "./day-view";
 import { WeekView } from "./week-view";
-import { MonthView } from "./month-view";
+import { CategoryToggles, MonthView } from "./month-view";
 import { Editor, type EditTarget } from "./editor";
 import { Toasts, type Toast } from "./toasts";
 import { SomedayPanel, type ScheduleMode } from "./someday-panel";
@@ -614,6 +614,14 @@ export function Dashboard({
                 今日に戻る
               </button>
             )}
+            {/* 月表示に出す区分。PC はカレンダーを高く使えるよう、この行に並べる（スマホは月表示の上） */}
+            {view === "month" && (
+              <CategoryToggles
+                selected={monthCategories}
+                onToggle={toggleMonth}
+                className="ml-auto hidden md:flex"
+              />
+            )}
           </div>
         </div>
       </header>
@@ -714,7 +722,7 @@ export function Dashboard({
         <button
           type="button"
           onClick={() => setSomedayOpen(true)}
-          className="note fixed right-0 top-1/2 z-30 hidden -translate-y-1/2 flex-col items-center gap-1.5 !rounded-r-none px-1.5 py-3 text-sm font-medium hover:brightness-95 md:flex"
+          className="note fixed right-0 top-28 z-30 hidden flex-col items-center gap-1.5 !rounded-r-none px-1.5 py-3 text-sm font-medium hover:brightness-95 md:flex"
           style={{ "--note-color": cssVar("someday") } as React.CSSProperties}
           aria-label={`いつかやるを開く（${someday?.active.length ?? 0}件）`}
           title="日付の決まっていないタスクを開く"

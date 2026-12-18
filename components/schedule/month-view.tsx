@@ -1,5 +1,6 @@
 "use client";
 
+import { useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { cssVar, OVERDUE_COLOR } from "@/lib/colors";
 import { WEEKDAY_LABELS, isOverdue, type Ymd } from "@/lib/date";
@@ -12,9 +13,42 @@ import { eventShortTime } from "./format";
 
 const HEAD = [1, 2, 3, 4, 5, 6, 0];
 
-/** 1マスに出す件数（スマホ / PC）。超えた分は「+N件」にまとめる */
+/** 1マスに出す件数（スマホ / PC）。超えた分は「+N件」にまとめる。PC は画面の高さに合わせて増減する */
 const MAX_MOBILE = 2;
 const MAX_PC = 3;
+
+/** PC（md 以上）で、カレンダーが画面の下端に収まるようにマスの高さを決める */
+const MIN_ROW_PX = 88; // これより低くはしない（入りきらなければスクロール）
+const DAY_LABEL_PX = 30; // 日付の数字の行
+const ITEM_PX = 21; // 予定1件（文字の行 + すき間）
+const MORE_PX = 18; // 「+N件」の行
+const BOTTOM_GAP_PX = 44; // main の下の余白（md:pb-10）ぶん。これでページ全体もスクロールしない
+
+function useFitRows(rows: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState<{ rowPx: number; maxItems: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const wide = window.matchMedia("(min-width: 768px)");
+    const measure = () => {
+      if (!wide.matches) return setFit(null);
+      // ページの先頭からの位置（スクロールしていても同じ値）
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      const rowPx = Math.max(MIN_ROW_PX, Math.floor((window.innerHeight - top - BOTTOM_GAP_PX) / rows));
+      const maxItems = Math.max(1, Math.floor((rowPx - DAY_LABEL_PX - MORE_PX) / ITEM_PX));
+      setFit((prev) => (prev?.rowPx === rowPx && prev.maxItems === maxItems ? prev : { rowPx, maxItems }));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    wide.addEventListener("change", measure);
+    return () => {
+      window.removeEventListener("resize", measure);
+      wide.removeEventListener("change", measure);
+    };
+  }, [rows]);
+  return { ref, fit };
+}
 
 type Item = { key: string; color: string; time: string; title: string; done?: boolean };
 
@@ -34,15 +68,17 @@ const SHORT_LABELS: Record<MonthCategory, string> = {
 };
 
 /** 月表示に出す区分を選ぶボタン（押すたびに出す／出さないが切り替わる） */
-function CategoryToggles({
+export function CategoryToggles({
   selected,
   onToggle,
+  className,
 }: {
   selected: MonthCategory[];
   onToggle: (c: MonthCategory) => void;
+  className?: string;
 }) {
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-2 text-sm" role="group" aria-label="月表示に出す区分">
+    <div className={cn("flex flex-wrap items-center gap-2 text-sm", className)} role="group" aria-label="月表示に出す区分">
       <span className="text-muted-foreground">表示</span>
       {MONTH_CATEGORY_CHOICES.map((c) => {
         const on = selected.includes(c);
@@ -77,12 +113,13 @@ function CategoryToggles({
   );
 }
 
-function MonthItem({ item, index }: { item: Item; index: number }) {
+function MonthItem({ item, index, maxPc }: { item: Item; index: number; maxPc: number }) {
   return (
     <span
       className={cn(
         "note w-full min-w-0 items-center gap-1 px-1 py-px text-[10px] leading-tight shadow-none sm:text-xs",
         index >= MAX_MOBILE ? "hidden sm:flex" : "flex",
+        index >= maxPc && "sm:hidden",
       )}
       style={{ "--note-color": item.color } as React.CSSProperties}
       title={`${item.time} ${item.title}`}
@@ -128,9 +165,12 @@ export function MonthView({
 }) {
   const ym = month.slice(0, 7);
   const shows = (c: MonthCategory) => categories.includes(c);
+  const { ref, fit } = useFitRows(weeks.length);
+  const maxPc = fit?.maxItems ?? MAX_PC;
   return (
     <div>
-      <CategoryToggles selected={categories} onToggle={onToggleCategory} />
+      {/* PC は上の年月の行に並べる（dashboard.tsx）。スマホはここに出す */}
+      <CategoryToggles selected={categories} onToggle={onToggleCategory} className="mb-3 md:hidden" />
       <div className="overflow-hidden rounded-sm bg-card shadow-[var(--note-shadow)]">
         <div className="grid grid-cols-7 border-b text-center text-xs text-muted-foreground">
           {HEAD.map((wd) => (
@@ -142,7 +182,11 @@ export function MonthView({
             </div>
           ))}
         </div>
-        <div className="grid grid-cols-7">
+        <div
+          ref={ref}
+          className="grid grid-cols-7"
+          style={fit ? { gridAutoRows: `${fit.rowPx}px` } : undefined}
+        >
           {weeks.flat().map((day, i) => {
             const overdueReviews = day === today ? countOverdueStudyReviews(data.reviews, today) : 0;
             const s = selectDay(data, day, today, "due-on-day");
@@ -193,7 +237,8 @@ export function MonthView({
                 type="button"
                 onClick={() => onOpenDay(day)}
                 className={cn(
-                  "flex h-full min-h-[5.5rem] w-full min-w-0 flex-col items-start gap-[3px] p-1 text-left hover:bg-foreground/[0.04] sm:min-h-[7.5rem] sm:p-1.5",
+                  "flex h-full min-h-[5.5rem] w-full min-w-0 flex-col items-start gap-[3px] overflow-hidden p-1 text-left hover:bg-foreground/[0.04] sm:p-1.5",
+                  !fit && "sm:min-h-[7.5rem]",
                   !inMonth && "bg-foreground/[0.03] text-muted-foreground",
                 )}
                 aria-label={`${day}の4区分を開く（${items.length}件）`}
@@ -206,11 +251,11 @@ export function MonthView({
                 >
                   {Number(day.slice(8))}
                 </span>
-                {items.slice(0, MAX_PC).map((item, idx) => (
-                  <MonthItem key={item.key} item={item} index={idx} />
+                {items.slice(0, Math.max(maxPc, MAX_MOBILE)).map((item, idx) => (
+                  <MonthItem key={item.key} item={item} index={idx} maxPc={maxPc} />
                 ))}
                 <More count={items.length} max={MAX_MOBILE} className="sm:hidden" />
-                <More count={items.length} max={MAX_PC} className="hidden sm:inline" />
+                <More count={items.length} max={maxPc} className="hidden sm:inline" />
               </button>
               <button
                 type="button"
