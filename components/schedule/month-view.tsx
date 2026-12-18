@@ -55,7 +55,7 @@ function CategoryToggles({
             title={last ? "少なくとも1つは表示します" : undefined}
             onClick={() => onToggle(c)}
             className={cn(
-              "inline-flex h-8 items-center gap-1 rounded-sm px-2 sm:px-2.5",
+              "inline-flex h-11 items-center gap-1 rounded-sm px-2 sm:px-2.5 md:h-8",
               on
                 ? "note note-ink font-bold disabled:cursor-default"
                 : "bg-background/70 text-muted-foreground shadow-[0_0_0_1px_hsl(var(--border))] hover:text-foreground",
@@ -135,7 +135,7 @@ export function MonthView({
           {HEAD.map((wd) => (
             <div
               key={wd}
-              className={cn("py-1.5", wd === 0 && "text-rose-500", wd === 6 && "text-sky-600")}
+              className={cn("py-1.5", wd === 0 && "text-rose-500 dark:text-rose-400", wd === 6 && "text-sky-600 dark:text-sky-400")}
             >
               {WEEKDAY_LABELS[wd]}
             </div>

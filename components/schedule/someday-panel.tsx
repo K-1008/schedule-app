@@ -188,6 +188,7 @@ export function SomedayPanel({
       emptyText="日付の決まっていないタスクはありません"
       done={tasks.done.map((t) => row(t, true))}
       doneCount={tasks.done.length}
+      limitRows={false}
     >
       {tasks.active.map((t) => row(t, false))}
     </Section>
