@@ -70,4 +70,15 @@ export type ScheduleEvent = {
 
 export type Repeat = "none" | "daily" | "weekly" | "monthly";
 
+/** 復習アプリ(study-scheduler)の、復習日が来た問題。lib/study.ts */
+export type StudyReview = {
+  /** 復習アプリの問題の id(画面を開くのに使う) */
+  id: string;
+  title: string;
+  /** 科目 */
+  tag: string | null;
+  /** 復習日(復習アプリの区切り=午前4時で数えた日本時間の日付) */
+  dueDay: Ymd;
+};
+
 export type Colors = Record<Category, string>;

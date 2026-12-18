@@ -1,11 +1,12 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { BookOpen, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { cssVar, OVERDUE_COLOR } from "@/lib/colors";
 import { formatMd, type Ymd } from "@/lib/date";
 import { repeatLabel, weekdaysLabel, type DaySections } from "@/lib/schedule";
-import { CATEGORY_LABELS, CATEGORY_LABELS_FOR_DAY, type Category, type ScheduleEvent, type Task } from "@/lib/types";
+import { CATEGORY_LABELS, CATEGORY_LABELS_FOR_DAY, type Category, type ScheduleEvent, type StudyReview, type Task } from "@/lib/types";
+import { studyItemUrl, studyOverdueLabel } from "@/lib/study";
 import { CheckCircle, ItemRow, Meta, Section } from "./section";
 import { deadlineInfo, eventShortTime } from "./format";
 
@@ -94,8 +95,40 @@ export function DayView({
       );
     });
 
+  // 復習アプリの今日の復習。チェックの代わりに本の印を付け、押すと復習アプリでその問題を開く(評価はそちらで付ける)
+  const reviewRows = (reviews: StudyReview[]) =>
+    reviews.map((r) => {
+      const overdue = studyOverdueLabel(r, today);
+      return (
+        <ItemRow
+          key={`review:${r.id}`}
+          title={r.title}
+          sub={
+            <Meta
+              parts={[
+                "復習アプリ",
+                r.tag,
+                overdue && (
+                  <span key="o" className="font-semibold text-[color:var(--c-overdue)]">{overdue}</span>
+                ),
+              ]}
+            />
+          }
+          accent={overdue ? OVERDUE_COLOR : undefined}
+          onEdit={() => window.open(studyItemUrl(r.id), "_blank", "noopener")}
+          check={
+            <span className="grid h-5 w-5 shrink-0 place-items-center" aria-hidden>
+              <BookOpen className="h-4 w-4" style={{ color: cssVar("today") }} />
+            </span>
+          }
+        />
+      );
+    });
+
   const taskSection = (category: "today" | "routine" | "deadline") => {
     const s = sections[category];
+    // 今日のタスクの欄には、復習アプリの今日の復習も並べる
+    const reviews = category === "today" ? sections.review : [];
     const emptyText =
       category === "deadline" && day === today ? "締め切りはありません" : "まだありません";
     return (
@@ -103,15 +136,16 @@ export function DayView({
         key={category}
         category={category}
         title={labels[category]}
-        count={s.active.length}
+        count={s.active.length + reviews.length}
         onAdd={() => handlers.onAdd(category)}
         className={vis(category)}
-        isEmpty={s.active.length === 0}
+        isEmpty={s.active.length === 0 && reviews.length === 0}
         emptyText={emptyText}
         done={taskRows(category, s.done, true)}
         doneCount={s.done.length}
       >
         {taskRows(category, s.active, false)}
+        {reviewRows(reviews)}
       </Section>
     );
   };

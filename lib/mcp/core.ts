@@ -16,6 +16,7 @@ import {
 } from "../date.ts";
 import { isRepeating, occurrenceOn, repeatLabel, selectDay, selectSomeday, weekdaysLabel, type ScheduleData } from "../schedule.ts";
 import type { Repeat, ScheduleEvent, Task, TaskKind } from "../types.ts";
+import { studyItemUrl, studyOverdueLabel } from "../study.ts";
 
 export type Range = "day" | "week" | "month";
 
@@ -92,6 +93,17 @@ function formatOneDay(data: ScheduleData, day: Ymd, today: Ymd, now: Date): stri
       "今日のタスク",
       s.today.active.map((t) => taskLine(t, t.do_date && t.do_date < day ? `${formatMd(t.do_date, false)}から繰り越し` : undefined)),
     ),
+    ...(s.review.length
+      ? [
+          block(
+            "今日の復習（復習アプリ。評価は復習アプリで付けるので、ここからは完了にできない）",
+            s.review.map((r) => {
+              const extra = [r.tag, studyOverdueLabel(r, today)].filter(Boolean).join("・");
+              return `- ${r.title}${extra ? `（${extra}）` : ""} ${studyItemUrl(r.id)}`;
+            }),
+          ),
+        ]
+      : []),
     block("予定", s.event.map(eventLine)),
     block("定期タスク", s.routine.active.map((t) => taskLine(t, weekdaysLabel(t.weekdays)))),
     block("締め切り", s.deadline.active.map((t) => taskLine(t, deadlineWhen(t, now)))),
