@@ -96,7 +96,7 @@ function formatOneDay(data: ScheduleData, day: Ymd, today: Ymd, now: Date): stri
     ...(s.review.length
       ? [
           block(
-            "今日の復習（復習アプリ。評価は復習アプリで付けるので、ここからは完了にできない）",
+            `${day === today ? "今日" : "この日"}の復習（復習アプリ。評価は復習アプリで付けるので、ここからは完了にできない）`,
             s.review.map((r) => {
               const extra = [r.tag, studyOverdueLabel(r, today)].filter(Boolean).join("・");
               return `- ${r.title}${extra ? `（${extra}）` : ""} ${studyItemUrl(r.id)}`;

@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { cssVar, OVERDUE_COLOR } from "@/lib/colors";
 import { WEEKDAY_LABELS, isOverdue, type Ymd } from "@/lib/date";
 import { selectDay, type ScheduleData } from "@/lib/schedule";
+import { countOverdueStudyReviews } from "@/lib/study";
 import { Check, Plus } from "lucide-react";
 import { CATEGORY_LABELS } from "@/lib/types";
 import { MONTH_CATEGORY_CHOICES, type MonthCategory } from "@/lib/settings";
@@ -143,6 +144,7 @@ export function MonthView({
         </div>
         <div className="grid grid-cols-7">
           {weeks.flat().map((day, i) => {
+            const overdueReviews = day === today ? countOverdueStudyReviews(data.reviews, today) : 0;
             const s = selectDay(data, day, today, "due-on-day");
             // 予定 → 締め切り → 今日のタスク → 定期タスク の順に、選んだ区分だけ並べる
             const items: Item[] = [
@@ -164,6 +166,16 @@ export function MonthView({
                 time: "",
                 title: t.title,
                 done: t.done,
+              })),
+              // 復習アプリの復習は「今日のタスク」の区分として出す。遅れている分は今日のマスに件数だけ
+              ...(shows("today") && day === today && overdueReviews > 0
+                ? [{ key: "review-overdue", color: OVERDUE_COLOR, time: "復習", title: `遅れ ${overdueReviews}件` }]
+                : []),
+              ...(shows("today") ? s.review : []).map((r) => ({
+                key: `review-${r.id}`,
+                color: cssVar("today"),
+                time: "復習",
+                title: r.title,
               })),
               ...(shows("routine") ? [...s.routine.active, ...s.routine.done] : []).map((t) => ({
                 key: `r-${t.id}`,

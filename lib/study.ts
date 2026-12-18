@@ -2,8 +2,8 @@
  * 復習アプリ(study-scheduler)との連携。画面やDBに依存しない純粋な関数。
  *
  * 復習アプリは同じ Supabase プロジェクトに study_ 付きの表を持ち、ログインも共有している。
- * ここでは、今日やるべき復習(FSRSで決まった復習日が今日以前のもの)を
- * 「今日のタスク」に並べるための計算だけをする。評価(× △ ○ ◎)は復習アプリで付けるので、
+ * ここでは、復習(FSRSで決まった復習日)を「今日のタスク」の欄やカレンダーに
+ * 並べるための計算だけをする。今日の欄には遅れている分も出し、先の日にはその日が復習日のものを出す。評価(× △ ○ ◎)は復習アプリで付けるので、
  * こちらでは完了にできない。行を押すとその問題の画面を復習アプリで開く。
  */
 import { addDays, diffDays, toJst, type Ymd } from "./date.ts";
@@ -35,11 +35,27 @@ export function studyDueCutoffIso(day: Ymd): string {
   return new Date(Date.UTC(y, m - 1, d, STUDY_DAY_START_HOUR - 9)).toISOString();
 }
 
-/** 今日の分の復習。遅れているもの(古い順)が先 */
-export function selectStudyReviews(reviews: StudyReview[] | undefined, today: Ymd): StudyReview[] {
+/**
+ * その日に出す復習。遅れているもの(古い順)が先。
+ * - 過去の日: 出さない(やらなかった分は遅れとして今日に出る)
+ * - 今日: withOverdue なら遅れている分も含める(日の表示)。週・月のマスでは今日が復習日のものだけ
+ * - 先の日: その日が復習日のもの(今日の評価で、あとから増えることはある)
+ */
+export function selectStudyReviews(
+  reviews: StudyReview[] | undefined,
+  day: Ymd,
+  today: Ymd,
+  withOverdue = true,
+): StudyReview[] {
+  if (day < today) return [];
   return (reviews ?? [])
-    .filter((r) => r.dueDay <= today)
+    .filter((r) => (day === today && withOverdue ? r.dueDay <= today : r.dueDay === day))
     .sort((a, b) => (a.dueDay < b.dueDay ? -1 : a.dueDay > b.dueDay ? 1 : a.title.localeCompare(b.title, "ja")));
+}
+
+/** 遅れている復習の数(週・月の今日のマスに、問題名の代わりに件数だけ出す) */
+export function countOverdueStudyReviews(reviews: StudyReview[] | undefined, today: Ymd): number {
+  return (reviews ?? []).filter((r) => r.dueDay < today).length;
 }
 
 /** 「3日遅れ」。遅れていなければ null */

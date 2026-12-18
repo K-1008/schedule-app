@@ -199,7 +199,8 @@ export function selectDay(
       done: routines.filter((t) => logged.has(routineLogKey(t.id, day))),
     },
     deadline: { active: deadlineActive, done: deadlineDone },
-    review: day === today ? selectStudyReviews(data.reviews, today) : [],
+    // 日の表示（all-undone）の今日は遅れている分も、週・月のマスはその日が復習日のものだけ
+    review: selectStudyReviews(data.reviews, day, today, mode === "all-undone"),
   };
 }
 

@@ -31,8 +31,8 @@ export async function fetchSchedule(
     supabase.from("tasks").select("*").or(`done.eq.false,done_at.gte."${startIso}"`),
     supabase.from("routine_logs").select("*").gte("done_on", from).lte("done_on", to),
     fetchEvents(supabase, from, to, startIso, endIso),
-    // 復習は「今日」の欄にしか出さないので、期間に今日が入るときだけ取る
-    from <= today && today <= to ? fetchStudyReviews(supabase, today) : Promise.resolve([]),
+    // 復習は今日（遅れている分を含む）と先の日に出す。過去の日だけを見ているときは取らない
+    today <= to ? fetchStudyReviews(supabase, to) : Promise.resolve([]),
   ]);
 
   return {
@@ -44,16 +44,16 @@ export async function fetchSchedule(
 }
 
 /**
- * 復習アプリの、今日までに復習日が来た問題(一時停止中は除く)。
+ * 復習アプリの、until の日までに復習日が来る問題(遅れている分を含む。一時停止中は除く)。
  * 復習アプリの表(study_*)は同じプロジェクトにあり、RLS で自分の行だけが返る。
  * 表がまだ無いなど取れないときは、スケジュールの表示を止めないよう空にする。
  */
-async function fetchStudyReviews(supabase: SupabaseClient, today: Ymd): Promise<StudyReview[]> {
+async function fetchStudyReviews(supabase: SupabaseClient, until: Ymd): Promise<StudyReview[]> {
   const res = await supabase
     .from("study_review_states")
     .select("due, study_items!inner(id, title, tag, is_archived)")
     .eq("study_items.is_archived", false)
-    .lt("due", studyDueCutoffIso(today));
+    .lt("due", studyDueCutoffIso(until));
   if (res.error) return [];
   // 関連は1件のオブジェクトで返るが、型の上では配列のこともあるので両方受ける
   type Item = { id: string; title: string; tag: string | null };

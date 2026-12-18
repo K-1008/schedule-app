@@ -7,6 +7,7 @@ import { cssVar, OVERDUE_COLOR } from "@/lib/colors";
 import { WEEKDAY_LABELS, weekdayOf, isOverdue, type Ymd } from "@/lib/date";
 import { isRepeating, selectDay, type ScheduleData } from "@/lib/schedule";
 import type { ScheduleEvent, Task } from "@/lib/types";
+import { countOverdueStudyReviews, studyItemUrl } from "@/lib/study";
 import { dueTimeText, eventShortTime } from "./format";
 
 function Chip({
@@ -120,8 +121,10 @@ export function WeekView({
           const s = selectDay(data, day, today, "due-on-day");
           const wd = weekdayOf(day);
           const isToday = day === today;
+          // 遅れている復習は数が多くなりがちなので、今日の列に件数だけ出す（押すと日の表示で一覧）
+          const overdueReviews = isToday ? countOverdueStudyReviews(data.reviews, today) : 0;
           const empty =
-            s.event.length + s.today.active.length + s.today.done.length +
+            s.event.length + s.today.active.length + s.today.done.length + s.review.length + overdueReviews +
               s.deadline.active.length + s.deadline.done.length +
               s.routine.active.length + s.routine.done.length === 0;
           return (
@@ -195,6 +198,23 @@ export function WeekView({
                     onClick={() => onEditTask(t)}
                     onDragStart={t.done ? undefined : () => (dragging.current = { task: t, from: day })}
                     onDragEnd={endDrag}
+                  />
+                ))}
+                {overdueReviews > 0 && (
+                  <Chip
+                    color={OVERDUE_COLOR}
+                    label="復習"
+                    title={`遅れ ${overdueReviews}件`}
+                    onClick={() => onOpenDay(today)}
+                  />
+                )}
+                {s.review.map((r) => (
+                  <Chip
+                    key={`review-${r.id}`}
+                    color={cssVar("today")}
+                    label="復習"
+                    title={r.title}
+                    onClick={() => window.open(studyItemUrl(r.id), "_blank", "noopener")}
                   />
                 ))}
                 {[...s.deadline.active, ...s.deadline.done].map((t) => {
