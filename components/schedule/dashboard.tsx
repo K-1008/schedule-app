@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, ChevronsRight, Columns4, Grid2x2, Inbox, Plus, Settings } from "lucide-react";
+import { ChevronLeft, ChevronRight, Columns4, Grid2x2, Inbox, Plus, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { colorVars, cssVar } from "@/lib/colors";
 import {
@@ -508,18 +508,7 @@ export function Dashboard({
   const sections = data ? selectDay(data, date, today) : null;
   const someday = data ? selectSomeday(data, today) : null;
   const somedayIsOpen = view === "day" ? somedayDayOpen : somedayOverlayOpen;
-  const collapseButton = (
-    <button
-      type="button"
-      onClick={() => setSomedayOpen(false)}
-      className="mb-2 ml-auto flex h-8 items-center gap-1 rounded px-2 text-xs text-muted-foreground hover:bg-foreground/5"
-      aria-label="いつかやるを折りたたむ"
-    >
-      折りたたむ
-      <ChevronsRight className="h-4 w-4" />
-    </button>
-  );
-  const somedayPanel = (className?: string) =>
+  const somedayPanel = (className?: string, collapsible = false) =>
     someday && (
       <SomedayPanel
         tasks={someday}
@@ -532,6 +521,7 @@ export function Dashboard({
         onUncomplete={(t) => uncomplete("someday", t, today)}
         onDoToday={doToday}
         onSchedule={scheduleSomeday}
+        onCollapse={collapsible ? () => setSomedayOpen(false) : undefined}
       />
     );
 
@@ -706,8 +696,7 @@ export function Dashboard({
         {/* PCの「いつかやる」欄: 今日の表示で開いているときは横の列 */}
         {view === "day" && somedayDayOpen && (
           <aside className="sticky top-28 hidden w-80 shrink-0 md:block">
-            {collapseButton}
-            {somedayPanel()}
+            {somedayPanel(undefined, true)}
           </aside>
         )}
         </div>
@@ -716,8 +705,7 @@ export function Dashboard({
       {/* 週・月の表示で開いたときは、カレンダーの上に右からかぶせる */}
       {view !== "day" && somedayOverlayOpen && (
         <aside className="fixed inset-y-0 right-0 z-40 hidden w-80 overflow-y-auto bg-board p-4 shadow-[-12px_0_24px_-12px_rgb(0_0_0/0.3)] md:block">
-          {collapseButton}
-          {somedayPanel()}
+          {somedayPanel(undefined, true)}
         </aside>
       )}
 

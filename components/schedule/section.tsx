@@ -32,6 +32,8 @@ export function Section({
   done,
   doneCount = 0,
   limitRows = true,
+  compact = false,
+  headerExtra,
 }: {
   category: Category;
   title: string;
@@ -45,6 +47,10 @@ export function Section({
   doneCount?: number;
   /** 件数が多いとき途中で畳むか（いつかやるの一覧は畳まない） */
   limitRows?: boolean;
+  /** 列が狭いとき（PCの4列）。見出しが途中で折り返さないよう「追加」を「＋」だけにする */
+  compact?: boolean;
+  /** 見出しの行の右端に置くもの（いつかやるの「折りたたむ」） */
+  headerExtra?: React.ReactNode;
 }) {
   // 件数が多いときは最初の数件だけ出し、残りは「すべて表示」で開く（件数は設定画面で端末ごとに選ぶ）
   const limit = useRowLimit();
@@ -59,17 +65,19 @@ export function Section({
       aria-label={title}
     >
       <header className="flex items-baseline gap-2 px-4 pb-1 pt-3">
-        <h2 className="sheet-title text-[1.05rem] font-bold">{title}</h2>
+        <h2 className="sheet-title whitespace-nowrap text-[1.05rem] font-bold">{title}</h2>
         <span className="text-sm tabular-nums text-muted-foreground">{count}</span>
         <button
           type="button"
           onClick={onAdd}
-          className="-my-2 ml-auto inline-flex h-11 items-center md:-my-1 md:h-9 gap-1 rounded px-2 text-sm font-medium text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
+          className="-my-2 ml-auto inline-flex h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 text-sm font-medium text-muted-foreground hover:bg-foreground/5 hover:text-foreground md:-my-1 md:h-9"
           aria-label={`${title}を追加`}
+          title={compact ? "追加" : undefined}
         >
           <Plus className="h-4 w-4" />
-          追加
+          {!compact && "追加"}
         </button>
+        {headerExtra}
       </header>
       {isEmpty ? (
         <p className="px-4 py-6 text-sm text-muted-foreground">{emptyText}</p>

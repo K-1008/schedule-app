@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarDays, Sun } from "lucide-react";
+import { CalendarDays, ChevronsRight, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { cssVar } from "@/lib/colors";
 import { addDays, type Ymd } from "@/lib/date";
@@ -106,6 +106,7 @@ export function SomedayPanel({
   onUncomplete,
   onDoToday,
   onSchedule,
+  onCollapse,
 }: {
   tasks: Split<Task>;
   today: Ymd;
@@ -117,6 +118,8 @@ export function SomedayPanel({
   onUncomplete: (task: Task) => void;
   onDoToday: (task: Task) => void;
   onSchedule: (task: Task, mode: ScheduleMode, date: Ymd, time: string | null) => void;
+  /** PCで欄を折りたたむ。見出しの行に「≫」を置く（欄の上に1行足すと、ほかの区分と高さがずれるため） */
+  onCollapse?: () => void;
 }) {
   const [picking, setPicking] = useState<string | null>(null);
   const color = cssVar("someday");
@@ -189,6 +192,19 @@ export function SomedayPanel({
       done={tasks.done.map((t) => row(t, true))}
       doneCount={tasks.done.length}
       limitRows={false}
+      headerExtra={
+        onCollapse && (
+          <button
+            type="button"
+            onClick={onCollapse}
+            className="-my-1 -mr-2 hidden h-9 w-9 shrink-0 place-items-center rounded text-muted-foreground hover:bg-foreground/5 hover:text-foreground md:grid"
+            aria-label="いつかやるを折りたたむ"
+            title="折りたたむ"
+          >
+            <ChevronsRight className="h-4 w-4" />
+          </button>
+        )
+      }
     >
       {tasks.active.map((t) => row(t, false))}
     </Section>
