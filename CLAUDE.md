@@ -59,6 +59,14 @@ Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Aut
 - ログインは Server Action（app/auth/login/actions.ts）。Cookie をサーバーの応答で付ける（JavaScript で付けた Cookie は iPhone の Safari が7日ほどで消すため）
 - サイト全体を他サイトの iframe に表示させない（next.config.ts の headers）
 
+## 復習アプリ（study-scheduler）との連携
+- 復習アプリ（FSRSで復習日を決める自作アプリ）は同じ Supabase プロジェクトに study_ 付きの表（study_items・study_review_states・study_review_logs・study_settings）を持ち、ログインも共有する。表を作るSQLは復習アプリのリポジトリ（supabase/migrations/0004_shared_project.sql）にあり、こちらでは変更しない
+- 「今日」の表示の今日のタスクの欄に、復習日が今日以前の問題を1問ずつ並べる（lib/study.ts・lib/data.ts の fetchStudyReviews）。チェックの代わりに本の印。押すと復習アプリのその問題の画面を開く（評価 × △ ○ ◎ は復習アプリで付けるので、こちらでは完了にできない）。評価すると次に読み直したとき消える
+- 復習アプリは1日の区切りが午前4時なので、復習日は4時間戻した日付で数える（studyDayOf）
+- 表がまだ無いなど読めないときは空として扱い、スケジュールの表示は止めない
+- 復習アプリの場所は NEXT_PUBLIC_STUDY_APP_URL（省略時は https://study-scheduler-lemon.vercel.app）
+- MCP の list_items（今日）にも「今日の復習」として出す（id は付けない。完了の操作はできない）
+
 ## iPhone ウィジェット（Scriptable）
 - スクリプトは widget/schedule-widget.js（1ファイル。鍵やトークンを書かない。使い方は widget/README.md）
 - 予定は時間指定のときだけ開始時刻を出す（終日・前の日から続くものは時刻なし）

@@ -746,7 +746,7 @@ export function Dashboard({
                 ? sections.event.length
                 : c === "someday"
                   ? someday.active.length
-                  : sections[c].active.length;
+                  : sections[c].active.length + (c === "today" ? sections.review.length : 0);
             const active = mobileTab === c;
             return (
               <button

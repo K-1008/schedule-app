@@ -3,12 +3,15 @@
  * 日付はすべて日本時間の "YYYY-MM-DD"。
  */
 import { addDays, dayRangeIso, diffDays, dueSortKey, toJst, weekdayOf, type Ymd } from "./date.ts";
-import type { RoutineLog, ScheduleEvent, Task } from "./types.ts";
+import type { RoutineLog, ScheduleEvent, StudyReview, Task } from "./types.ts";
+import { selectStudyReviews } from "./study.ts";
 
 export type ScheduleData = {
   tasks: Task[];
   logs: RoutineLog[];
   events: ScheduleEvent[];
+  /** 復習アプリの、復習日が来た問題(今日の分。表を作るSQLの実行前や取れなかったときは無い) */
+  reviews?: StudyReview[];
 };
 
 export type Split<T> = { active: T[]; done: T[] };
@@ -18,6 +21,8 @@ export type DaySections = {
   event: ScheduleEvent[];
   routine: Split<Task>;
   deadline: Split<Task>;
+  /** 復習アプリの今日の復習。今日を表示しているときだけ(今日のタスクの欄に並べる) */
+  review: StudyReview[];
 };
 
 /**
@@ -194,6 +199,7 @@ export function selectDay(
       done: routines.filter((t) => logged.has(routineLogKey(t.id, day))),
     },
     deadline: { active: deadlineActive, done: deadlineDone },
+    review: day === today ? selectStudyReviews(data.reviews, today) : [],
   };
 }
 
