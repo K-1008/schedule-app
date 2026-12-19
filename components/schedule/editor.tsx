@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Checkbox } from "@/components/ui/checkbox";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { cssVar } from "@/lib/colors";
 import { addDays, formatMd, jstToIso, toJst, weekdayOf, WEEKDAY_LABELS, type Ymd } from "@/lib/date";
 import type { EventInput, TaskInput } from "@/lib/data";
@@ -178,14 +180,15 @@ export function Editor({
   const [initialJson] = useState(() => JSON.stringify(f));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
   const set = (patch: Partial<FormState>) => setF((s) => ({ ...s, ...patch }));
   const isEdit = target.mode !== "create";
 
   // 入力途中で閉じそうになったら確かめる（iPhone の下から出る画面は、上の暗い所に指が触れやすい）
   const dirty = JSON.stringify(f) !== initialJson;
-  const requestClose = () => {
+  const requestClose = async () => {
     if (busy) return;
-    if (dirty && !window.confirm("入力した内容を破棄して閉じますか？")) return;
+    if (dirty && !(await confirm({ title: "入力した内容を破棄して閉じますか？", confirmLabel: "破棄して閉じる", cancelLabel: "編集を続ける", danger: true }))) return;
     onClose();
   };
   const requestCloseRef = useRef(requestClose);
@@ -194,7 +197,12 @@ export function Editor({
   });
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && requestCloseRef.current();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      // 既定の動きを止める。止めないと、この Esc で開いた確認ダイアログがそのまま閉じてしまう
+      e.preventDefault();
+      requestCloseRef.current();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
@@ -290,7 +298,13 @@ export function Editor({
   };
 
   const remove = async () => {
-    if (!window.confirm(`「${f.title}」を削除しますか？`)) return;
+    const ok = await confirm({
+      title: `「${f.title}」を削除しますか？`,
+      message: occurrence ? "繰り返しのすべての回が消えます。" : undefined,
+      confirmLabel: "削除する",
+      danger: true,
+    });
+    if (!ok) return;
     try {
       setBusy(true);
       await onDelete();
@@ -336,6 +350,7 @@ export function Editor({
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center"
       onMouseDown={(e) => e.target === e.currentTarget && requestClose()}
     >
+      {confirmDialog}
       <form
         onSubmit={submit}
         className="max-h-[92svh] w-full overflow-y-auto rounded-t-lg bg-background p-5 shadow-xl md:max-w-lg md:rounded-md"
@@ -434,7 +449,7 @@ export function Editor({
             <div className="grid gap-1.5 text-sm">
               <span>締め切り</span>
               <label className="flex items-center gap-2">
-                <input type="checkbox" className="h-4 w-4" checked={f.dueAllDay} onChange={(e) => set({ dueAllDay: e.target.checked })} />
+                <Checkbox className="h-5 w-5" checked={f.dueAllDay} onCheckedChange={(v) => set({ dueAllDay: v === true })} />
                 終日（その日の終わりまで）
               </label>
               <div className="flex gap-2">
@@ -449,12 +464,11 @@ export function Editor({
           {f.category === "event" && (
             <div className="grid gap-1.5 text-sm">
               <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4"
+                <Checkbox
+                  className="h-5 w-5"
                   checked={f.allDay}
-                  onChange={(e) => {
-                    const allDay = e.target.checked;
+                  onCheckedChange={(v) => {
+                    const allDay = v === true;
                     set(allDay ? { allDay, endDate: f.endDate < f.startDate ? f.startDate : f.endDate } : { allDay });
                   }}
                 />

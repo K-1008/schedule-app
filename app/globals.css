@@ -126,3 +126,46 @@
     border-top: 1px dotted hsl(var(--input));
   }
 }
+
+/*
+ * ブラウザの標準の見た目のまま出ていた部品を、アプリの見た目にそろえる。
+ */
+@layer base {
+  /* 日付の入力欄で開くカレンダーなどの選択中の色を、文字の紺(暗いときは明るい紺)にする */
+  :root {
+    accent-color: hsl(var(--primary));
+  }
+
+  /* 開け閉めできる見出し: ブラウザの黒い三角の代わりに細い矢印 */
+  summary {
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary::before {
+    content: "";
+    display: inline-block;
+    width: 0.4em;
+    height: 0.4em;
+    margin: 0 0.6em 0.12em 0.1em;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform 0.15s;
+  }
+  details[open] > summary::before {
+    transform: rotate(45deg);
+  }
+
+  /* 日付・時刻の入力欄のカレンダーと時計の印を控えめにする */
+  input[type="date"]::-webkit-calendar-picker-indicator,
+  input[type="time"]::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.55;
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator:hover,
+  input[type="time"]::-webkit-calendar-picker-indicator:hover {
+    opacity: 1;
+  }
+}
