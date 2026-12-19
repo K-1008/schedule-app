@@ -14,6 +14,11 @@ export const STUDY_APP_URL = (
   process.env.NEXT_PUBLIC_STUDY_APP_URL || "https://study-scheduler-lemon.vercel.app"
 ).replace(/\/$/, "");
 
+/** 解いた問題を登録する画面(復習アプリのホーム。add=1 で入力欄にすぐ書ける状態で開く) */
+export function studyAddUrl(): string {
+  return `${STUDY_APP_URL}/?add=1`;
+}
+
 /** その問題の画面(評価ボタンがある)の URL */
 export function studyItemUrl(id: string): string {
   return `${STUDY_APP_URL}/items/${encodeURIComponent(id)}`;

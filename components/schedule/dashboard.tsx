@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Columns4, Grid2x2, Inbox, Plus, Settings } from "lucide-react";
+import { ChevronLeft, ChevronRight, Columns4, Grid2x2, Inbox, NotebookPen, Plus, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { colorVars, cssVar } from "@/lib/colors";
 import {
@@ -47,6 +47,7 @@ import { CATEGORY_LABELS, type Category, type Colors, type RoutineLog, type Sche
 import { DayView, leavingKey, type DayHandlers, type Layout } from "./day-view";
 import { WeekView } from "./week-view";
 import { CategoryToggles, MonthView } from "./month-view";
+import { studyAddUrl } from "@/lib/study";
 import { Editor, type EditTarget } from "./editor";
 import { Toasts, type Toast } from "./toasts";
 import { SomedayPanel, type ScheduleMode } from "./someday-panel";
@@ -583,6 +584,19 @@ export function Dashboard({
                 </button>
               </div>
             )}
+            {/* 解いた問題の登録は復習アプリで行う（次の復習日の計算は復習アプリにしかないため）。開くと入力欄にすぐ書ける。
+                スマホは見出しを1段に収めるためアイコンだけ */}
+            <a
+              href={studyAddUrl()}
+              target="_blank"
+              rel="noopener"
+              className="inline-flex h-11 items-center gap-1.5 rounded-md px-2.5 text-sm text-muted-foreground hover:bg-foreground/5 hover:text-foreground md:h-9"
+              aria-label="解いた問題を登録（復習アプリを開く）"
+              title="復習アプリで、解いた問題を登録する"
+            >
+              <NotebookPen className="h-5 w-5" />
+              <span className="hidden sm:inline">解いた問題を登録</span>
+            </a>
             <Link href="/settings" className="grid h-11 w-11 place-items-center rounded-md hover:bg-foreground/5 md:h-9 md:w-9" aria-label="設定">
               <Settings className="h-5 w-5" />
             </Link>
