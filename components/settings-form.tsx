@@ -12,6 +12,7 @@ import { ROW_LIMIT_CHOICES, saveRowLimit, useRowLimit } from "@/lib/row-limit";
 import { createClient } from "@/lib/supabase/client";
 import { clearCachedPages } from "@/components/service-worker";
 import { cn } from "@/lib/utils";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 export function SettingsForm({ userId, initialColors }: { userId: string; initialColors: Colors }) {
   const router = useRouter();
@@ -45,8 +46,10 @@ export function SettingsForm({ userId, initialColors }: { userId: string; initia
     );
   };
 
+  const [confirm, confirmDialog] = useConfirm();
+
   const logout = async () => {
-    if (!window.confirm("ログアウトしますか？")) return;
+    if (!(await confirm({ title: "ログアウトしますか？", confirmLabel: "ログアウト" }))) return;
     await createClient().auth.signOut();
     // 端末に残した画面（自分の予定が入っている）も消す
     await clearCachedPages();
@@ -58,6 +61,7 @@ export function SettingsForm({ userId, initialColors }: { userId: string; initia
     <div className="mx-auto min-h-svh max-w-2xl px-4 py-4"
       style={{ ...colorVars(colors), paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
     >
+      {confirmDialog}
       <div className="mb-4 flex items-center gap-2">
         <Link href="/" className="-ml-2 grid h-11 w-11 place-items-center rounded-md hover:bg-foreground/5 md:h-9 md:w-9" aria-label="戻る">
           <ArrowLeft className="h-5 w-5" />
