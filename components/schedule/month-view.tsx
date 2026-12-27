@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { cssVar, OVERDUE_COLOR } from "@/lib/colors";
 import { WEEKDAY_LABELS, formatMd, isOverdue, type Ymd } from "@/lib/date";
@@ -154,7 +154,9 @@ function DayPanel({
   handlers,
   onAdd,
   onOpenDay,
+  className,
 }: {
+  className?: string;
   day: Ymd;
   data: ScheduleData;
   today: Ymd;
@@ -215,7 +217,7 @@ function DayPanel({
     ),
   ];
   return (
-    <section className="sheet mt-4 md:hidden" aria-label={`${formatMd(day)}の予定とタスク`}>
+    <section className={cn("sheet", className)} aria-label={`${formatMd(day)}の予定とタスク`}>
       <header className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 pb-1 pt-3">
         <h2 className="text-[1.05rem] font-bold">
           {formatMd(day)}
@@ -250,6 +252,85 @@ function DayPanel({
         <ul className="note-rule px-1 pb-1">{rows}</ul>
       )}
     </section>
+  );
+}
+
+/**
+ * PC: 押した日の横に小さな窓で一覧を出す（カレンダーの大きさは変えない）。
+ * 窓の外を押す・Escape・スクロール・画面の大きさが変わったら閉じる。編集画面などのダイアログの中を押しても閉じない
+ */
+function DayPopover({
+  rect,
+  onClose,
+  children,
+}: {
+  rect: DOMRect;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  // 中身の高さが変わっても（チェックして行が減るなど）画面からはみ出さないよう、大きさが変わるたびに位置を決め直す
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const place = () => {
+      const gap = 8;
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      // 右に置けなければ左へ
+      let left = rect.right + gap;
+      if (left + w > window.innerWidth - gap) left = rect.left - gap - w;
+      left = Math.max(gap, left);
+      const top = Math.max(gap, Math.min(rect.top, window.innerHeight - gap - h));
+      setPos((p) => (p?.left === left && p.top === top ? p : { left, top }));
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [rect]);
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
+  useEffect(() => {
+    const inDialog = (t: EventTarget | null) => t instanceof Element && !!t.closest('[role="dialog"], [role="alertdialog"]');
+    const onDown = (e: MouseEvent) => {
+      if (ref.current?.contains(e.target as Node) || inDialog(e.target)) return;
+      // マスを押したときは、そのマスの onClick が開き直す（ここで閉じると開き直しと重なる）
+      if (e.target instanceof Element && e.target.closest("[data-month-day]")) return;
+      closeRef.current();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !inDialog(e.target) && !document.querySelector('[role="dialog"], [role="alertdialog"]')) {
+        closeRef.current();
+      }
+    };
+    const onScroll = (e: Event) => {
+      if (ref.current?.contains(e.target as Node)) return;
+      closeRef.current();
+    };
+    const onResize = () => closeRef.current();
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", onResize);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", onResize);
+    };
+  }, []);
+  return (
+    <div
+      ref={ref}
+      className="fixed z-40 hidden max-h-[min(70vh,32rem)] w-[22rem] overflow-y-auto rounded-sm bg-card shadow-[0_12px_32px_rgb(0_0_0/0.22)] md:block"
+      style={pos ? { left: pos.left, top: pos.top } : { left: -9999, top: 0 }}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -288,6 +369,11 @@ export function MonthView({
   const shows = (c: MonthCategory) => categories.includes(c);
   const { ref, fit } = useFitRows(weeks.length);
   const maxPc = fit?.maxItems ?? MAX_PC;
+  // PC で窓を開いている日と、そのマスの位置
+  const [popover, setPopover] = useState<{ day: Ymd; rect: DOMRect } | null>(null);
+  // 月を変えたら閉じる
+  useEffect(() => setPopover(null), [ym]);
+  const panelProps = { data, today, now, leaving, handlers, onAdd, onOpenDay };
   return (
     <div>
       {/* PC は上の年月の行に並べる（dashboard.tsx）。スマホはここに出す */}
@@ -358,14 +444,21 @@ export function MonthView({
               <div key={day} className={cn("group relative min-w-0 border-b border-r", i % 7 === 6 && "border-r-0")}>
               <button
                 type="button"
-                // PC はカレンダーを1画面に収めているので、押したら日の表示へ。スマホは選んで下に一覧を出す
-                onClick={() => (window.matchMedia("(min-width: 768px)").matches ? onOpenDay(day) : onSelect(day))}
+                data-month-day
+                // その日を選ぶ。PC は横に小さな窓で一覧を出し（もう一度押すと閉じる）、スマホはカレンダーの下に出す
+                onClick={(e) => {
+                  onSelect(day);
+                  if (!window.matchMedia("(min-width: 768px)").matches) return;
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  setPopover((p) => (p?.day === day ? null : { day, rect }));
+                }}
                 aria-pressed={isSelected}
                 className={cn(
                   "flex h-full min-h-[4.75rem] w-full min-w-0 flex-col items-start gap-[3px] overflow-hidden p-1 text-left hover:bg-foreground/[0.04] sm:p-1.5",
                   !fit && "sm:min-h-[7.5rem]",
                   !inMonth && "bg-foreground/[0.03] text-muted-foreground",
                   isSelected && "max-md:bg-foreground/[0.06] max-md:shadow-[inset_0_0_0_2px_hsl(var(--foreground)/0.7)]",
+                  popover?.day === day && "md:bg-foreground/[0.06] md:shadow-[inset_0_0_0_2px_hsl(var(--foreground)/0.7)]",
                 )}
                 aria-label={`${day}${holiday ? `（${holiday}）` : ""}を選ぶ（${items.length}件）`}
               >
@@ -405,16 +498,12 @@ export function MonthView({
           })}
         </div>
       </div>
-      <DayPanel
-        day={selected}
-        data={data}
-        today={today}
-        now={now}
-        leaving={leaving}
-        handlers={handlers}
-        onAdd={onAdd}
-        onOpenDay={onOpenDay}
-      />
+      <DayPanel day={selected} className="mt-4 md:hidden" {...panelProps} />
+      {popover && (
+        <DayPopover rect={popover.rect} onClose={() => setPopover(null)}>
+          <DayPanel day={popover.day} className="shadow-none" {...panelProps} />
+        </DayPopover>
+      )}
     </div>
   );
 }
