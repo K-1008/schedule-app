@@ -175,6 +175,14 @@ export function Dashboard({
   const grid = useMemo(() => monthGrid(date), [date]);
   const [from, to] =
     view === "day" ? [date, date] : view === "week" ? [week[0], week[6]] : [grid[0][0], grid.at(-1)![6]];
+  // 取りに行く期間は表示より前後に1つずつ広げる（前の日・次の日、前後の週、前後の月）。
+  // スワイプや矢印で移ったとき、手元のデータにもう入っているので中身がそろった状態で出る（裏で取り直す）
+  const [fetchFrom, fetchTo] =
+    view === "day"
+      ? [addDays(date, -1), addDays(date, 1)]
+      : view === "week"
+        ? [addDays(week[0], -7), addDays(week[6], 7)]
+        : [monthGrid(addMonths(date, -1))[0][0], monthGrid(addMonths(date, 1)).at(-1)![6]];
 
   const [data, setData] = useState<ScheduleData | null>(initialData ?? null);
   // サーバーで先に取った分がいまの表示期間と同じで、取ったばかりなら、最初の読み込みを省く。
@@ -192,7 +200,7 @@ export function Dashboard({
     const id = ++reqId.current;
     const seq = mutationSeq.current;
     try {
-      const d = await fetchSchedule(from, to);
+      const d = await fetchSchedule(fetchFrom, fetchTo);
       if (id !== reqId.current) return;
       if (seq !== mutationSeq.current) {
         loadRef.current();
@@ -203,7 +211,7 @@ export function Dashboard({
     } catch (e) {
       if (id === reqId.current) setError(`データを読み込めませんでした: ${errorMessage(e)}`);
     }
-  }, [from, to]);
+  }, [fetchFrom, fetchTo]);
 
   // 「元に戻す」などあとから呼ばれる処理が、常に今の表示期間で読み直せるようにする
   const loadRef = useRef(load);

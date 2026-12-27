@@ -47,6 +47,7 @@ Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Aut
 - リポジトリは公開。鍵やトークンはコードに書かず環境変数から読む。secret（service_role）キーは使わない
 - .env.local はコミットしない。コミットの前に `git status` と差分で鍵が入っていないか確かめる
 - 最初に開く「今日」の分はサーバー（app/page.tsx）でログイン確認・設定と同時に取って Dashboard に渡す（画面が出てからスマホが取りに行く往復を省く）
+- データは表示より前後に1つずつ広げて取る（今日は前後の日・週は前後の週・月は前後の月。Dashboard の fetchFrom/fetchTo、app/page.tsx も前後の日）。移ったときに手元のデータで中身がそろって出て、裏で取り直す
 - 大きな変更の前は計画を出して確認を取る
 - RLSを変えたら supabase/checks/rls_check.sql をSQL Editorで実行し、ok がすべて true か確かめる
 

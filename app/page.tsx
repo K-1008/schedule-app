@@ -5,7 +5,7 @@ import { resolveColors } from "@/lib/colors";
 import { resolveMonthCategories } from "@/lib/settings";
 import { hasEnvVars } from "@/lib/utils";
 import { fetchSchedule } from "@/lib/data";
-import { todayJst } from "@/lib/date";
+import { addDays, todayJst } from "@/lib/date";
 import { Dashboard } from "@/components/schedule/dashboard";
 
 export default async function Home() {
@@ -42,8 +42,9 @@ async function DashboardLoader() {
     supabase.auth.getClaims(),
     // 列を名指しせず * で読むのは、月表示の列を足すSQLがまだでも色の設定を読めるようにするため
     supabase.from("user_settings").select("*").maybeSingle(),
-    // 最初に開く「今日」の分。画面が出てからスマホが取りに行くのを省く。失敗したら画面側で取り直す
-    fetchSchedule(today, today, supabase).catch(() => null),
+    // 最初に開く「今日」の分（前の日・次の日も。Dashboard が取りに行く期間と同じ）。
+    // 画面が出てからスマホが取りに行くのを省く。失敗したら画面側で取り直す
+    fetchSchedule(addDays(today, -1), addDays(today, 1), supabase).catch(() => null),
   ]);
   if (!data?.claims?.sub) redirect("/auth/login");
   const initialAt = Date.now();
