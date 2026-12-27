@@ -55,6 +55,7 @@ Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Aut
 - 最初に開く「今日」の分はサーバー（app/page.tsx）でログイン確認・設定と同時に取って Dashboard に渡す（画面が出てからスマホが取りに行く往復を省く）
 - データは表示より前後に1つずつ広げて取る（日は前後の日・週は前後の週・月は前後の月。lib/view.ts の fetchRange を Dashboard と app/page.tsx で使う）。移ったときに手元のデータで中身がそろって出て、裏で取り直す
 - 大きな変更の前は計画を出して確認を取る
+- 内容を確定して修正を頼まれたら、確認の手順（テスト・ビルド・/code-review・鍵の確認）を済ませたうえで、聞かずに main までマージしてよい（ユーザーの了承済み）。内容が決まっていないとき・計画の確認中は今までどおり聞く
 - RLSを変えたら supabase/checks/rls_check.sql をSQL Editorで実行し、ok がすべて true か確かめる
 
 ## Claude連携（MCP）
