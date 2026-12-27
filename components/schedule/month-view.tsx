@@ -2,12 +2,15 @@
 
 import { cn } from "@/lib/utils";
 import { cssVar, OVERDUE_COLOR } from "@/lib/colors";
-import { WEEKDAY_LABELS, isOverdue, type Ymd } from "@/lib/date";
+import { WEEKDAY_LABELS, formatMd, isOverdue, type Ymd } from "@/lib/date";
 import { selectDay, type ScheduleData } from "@/lib/schedule";
-import { Check, Plus } from "lucide-react";
-import { CATEGORY_LABELS } from "@/lib/types";
+import { holidayName } from "@/lib/holidays";
+import { Check, ChevronRight, Plus } from "lucide-react";
+import { CATEGORY_LABELS, type Task } from "@/lib/types";
 import { MONTH_CATEGORY_CHOICES, type MonthCategory } from "@/lib/settings";
-import { eventShortTime } from "./format";
+import { deadlineInfo, eventShortTime } from "./format";
+import { leavingKey, type DayHandlers } from "./day-view";
+import { CheckCircle, ItemRow, Meta } from "./section";
 
 const HEAD = [1, 2, 3, 4, 5, 6, 0];
 
@@ -103,6 +106,115 @@ function More({ count, max, className }: { count: number; max: number; className
   );
 }
 
+/** カレンダーの下に出す、選んだ日の中身（予定・締め切り・今日のタスク・定期タスク） */
+function DayPanel({
+  day,
+  data,
+  today,
+  now,
+  leaving,
+  handlers,
+  onAdd,
+  onOpenDay,
+}: {
+  day: Ymd;
+  data: ScheduleData;
+  today: Ymd;
+  now: Date;
+  leaving: Set<string>;
+  handlers: DayHandlers;
+  onAdd: (day: Ymd) => void;
+  onOpenDay: (day: Ymd) => void;
+}) {
+  const s = selectDay(data, day, today, "due-on-day");
+  const holiday = holidayName(day);
+  const label = (text: string) => <span className="font-medium">{text}</span>;
+  const check = (category: "today" | "routine", t: Task, done: boolean) => (
+    <CheckCircle
+      checked={done}
+      color={cssVar(category)}
+      onClick={() => (done ? handlers.onUncomplete(category, t) : handlers.onComplete(category, t))}
+      label={done ? `「${t.title}」を未完了に戻す` : `「${t.title}」を完了にする`}
+    />
+  );
+  const rows = [
+    ...s.event.map((e) => (
+      <ItemRow
+        key={`e-${e.id}`}
+        title={e.title}
+        sub={<Meta parts={[label("予定"), eventShortTime(e, day), e.memo]} />}
+        accent={cssVar("event")}
+        onEdit={() => handlers.onEditEvent(e)}
+      />
+    )),
+    ...[...s.deadline.active, ...s.deadline.done].map((t) => {
+      const info = deadlineInfo(t, today, now);
+      return (
+        <ItemRow
+          key={`d-${t.id}`}
+          title={t.title}
+          sub={<Meta parts={[label("締め切り"), t.due_time ? `${t.due_time.slice(0, 5)}まで` : null, info.text]} />}
+          subClassName={info.overdue ? "font-semibold text-[color:var(--c-overdue)]" : undefined}
+          accent={info.overdue ? OVERDUE_COLOR : cssVar("deadline")}
+          done={t.done}
+          onEdit={() => handlers.onEditTask(t)}
+        />
+      );
+    }),
+    ...(["today", "routine"] as const).flatMap((c) =>
+      [...s[c].active.map((t) => [t, false] as const), ...s[c].done.map((t) => [t, true] as const)].map(([t, done]) => (
+        <ItemRow
+          key={`${c}-${t.id}`}
+          leaving={leaving.has(leavingKey(c, t.id, day))}
+          check={check(c, t, done)}
+          title={t.title}
+          sub={<Meta parts={[label(c === "today" ? "タスク" : "定期タスク"), t.memo]} />}
+          accent={cssVar(c)}
+          done={done}
+          onEdit={() => handlers.onEditTask(t)}
+        />
+      )),
+    ),
+  ];
+  return (
+    <section className="sheet mt-4" aria-label={`${formatMd(day)}の予定とタスク`}>
+      <header className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 pb-1 pt-3">
+        <h2 className="text-[1.05rem] font-bold">
+          {formatMd(day)}
+          {day === today && (
+            <span className="ml-2 rounded-sm bg-foreground px-1.5 py-0.5 align-middle text-xs font-bold text-background">今日</span>
+          )}
+        </h2>
+        {holiday && <span className="text-sm font-medium text-[color:var(--holiday)]">{holiday}</span>}
+        <span className="ml-auto flex items-center">
+          <button
+            type="button"
+            onClick={() => onAdd(day)}
+            className="inline-flex h-11 items-center gap-1 rounded px-2 text-sm font-medium text-muted-foreground hover:bg-foreground/5 hover:text-foreground md:h-9"
+            aria-label={`${formatMd(day)}に追加`}
+          >
+            <Plus className="h-4 w-4" />
+            追加
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenDay(day)}
+            className="inline-flex h-11 items-center gap-0.5 rounded px-2 text-sm font-medium text-muted-foreground hover:bg-foreground/5 hover:text-foreground md:h-9"
+          >
+            この日を開く
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </span>
+      </header>
+      {rows.length === 0 ? (
+        <p className="px-4 py-6 text-sm text-muted-foreground">予定やタスクはありません</p>
+      ) : (
+        <ul className="note-rule px-1 pb-1">{rows}</ul>
+      )}
+    </section>
+  );
+}
+
 export function MonthView({
   weeks,
   month,
@@ -111,8 +223,12 @@ export function MonthView({
   now,
   categories,
   onToggleCategory,
+  selected,
+  onSelect,
   onOpenDay,
   onAdd,
+  leaving,
+  handlers,
 }: {
   weeks: Ymd[][];
   month: Ymd; // その月の任意の日
@@ -121,9 +237,14 @@ export function MonthView({
   now: Date;
   categories: MonthCategory[];
   onToggleCategory: (c: MonthCategory) => void;
+  /** 選んでいる日（カレンダーの下に中身を出す） */
+  selected: Ymd;
+  onSelect: (day: Ymd) => void;
   onOpenDay: (day: Ymd) => void;
   /** その日に追加（編集画面を開く） */
   onAdd: (day: Ymd) => void;
+  leaving: Set<string>;
+  handlers: DayHandlers;
 }) {
   const ym = month.slice(0, 7);
   const shows = (c: MonthCategory) => categories.includes(c);
@@ -175,24 +296,36 @@ export function MonthView({
             ];
             const inMonth = day.slice(0, 7) === ym;
             const isToday = day === today;
+            const isSelected = day === selected;
+            const holiday = holidayName(day);
             return (
               <div key={day} className={cn("group relative min-w-0 border-b border-r", i % 7 === 6 && "border-r-0")}>
               <button
                 type="button"
-                onClick={() => onOpenDay(day)}
+                onClick={() => onSelect(day)}
+                aria-pressed={isSelected}
                 className={cn(
-                  "flex h-full min-h-[5.5rem] w-full min-w-0 flex-col items-start gap-[3px] p-1 text-left hover:bg-foreground/[0.04] sm:min-h-[7.5rem] sm:p-1.5",
+                  "flex h-full min-h-[4.75rem] w-full min-w-0 flex-col items-start gap-[3px] p-1 text-left hover:bg-foreground/[0.04] sm:min-h-[7.5rem] sm:p-1.5",
                   !inMonth && "bg-foreground/[0.03] text-muted-foreground",
+                  isSelected && "bg-foreground/[0.06] shadow-[inset_0_0_0_2px_hsl(var(--foreground)/0.7)]",
                 )}
-                aria-label={`${day}の4区分を開く（${items.length}件）`}
+                aria-label={`${day}${holiday ? `（${holiday}）` : ""}を選ぶ（${items.length}件）`}
               >
-                <span
-                  className={cn(
-                    "mb-0.5 grid h-6 min-w-6 place-items-center rounded-sm px-1 text-sm font-medium tabular-nums",
-                    isToday && "bg-foreground font-bold text-background",
+                <span className="mb-0.5 flex w-full min-w-0 items-center gap-1">
+                  <span
+                    className={cn(
+                      "grid h-6 min-w-6 shrink-0 place-items-center rounded-sm px-1 text-sm font-medium tabular-nums",
+                      holiday && "text-[color:var(--holiday)]",
+                      isToday && "bg-foreground font-bold text-background",
+                    )}
+                  >
+                    {Number(day.slice(8))}
+                  </span>
+                  {holiday && (
+                    <span className="hidden truncate text-[11px] leading-tight text-[color:var(--holiday)] sm:inline">
+                      {holiday}
+                    </span>
                   )}
-                >
-                  {Number(day.slice(8))}
                 </span>
                 {items.slice(0, MAX_PC).map((item, idx) => (
                   <MonthItem key={item.key} item={item} index={idx} />
@@ -214,6 +347,16 @@ export function MonthView({
           })}
         </div>
       </div>
+      <DayPanel
+        day={selected}
+        data={data}
+        today={today}
+        now={now}
+        leaving={leaving}
+        handlers={handlers}
+        onAdd={onAdd}
+        onOpenDay={onOpenDay}
+      />
     </div>
   );
 }

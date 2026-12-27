@@ -41,6 +41,7 @@ function eventDates(e: ScheduleEvent): Partial<EventInput> {
 }
 import { toggleMonthCategory, type MonthCategory } from "@/lib/settings";
 import { useSwipe } from "./use-swipe";
+import { holidayName } from "@/lib/holidays";
 import { selectDay, selectSomeday, shiftEvent, type ScheduleData } from "@/lib/schedule";
 import { createClient } from "@/lib/supabase/client";
 import { clearCachedPages } from "@/components/service-worker";
@@ -472,7 +473,13 @@ export function Dashboard({
 
   // ---- 移動 ----
   const move = (dir: 1 | -1) =>
-    setDate((d) => (view === "day" ? addDays(d, dir) : view === "week" ? addDays(d, 7 * dir) : addMonths(d, dir)));
+    setDate((d) => {
+      if (view === "day") return addDays(d, dir);
+      if (view === "week") return addDays(d, 7 * dir);
+      // 月を変えたら、今月なら今日、ほかの月は1日を選ぶ
+      const first = addMonths(d, dir);
+      return first.slice(0, 7) === today.slice(0, 7) ? today : first;
+    });
   // スマホの横スワイプで前後の日・月へ（週は週の中を横スクロールで見るので付けない）
   const swipeOn = view === "month" || (view === "day" && mobileTab !== "someday");
   const swipeRef = useSwipe<HTMLDivElement>(swipeOn, move);
@@ -616,6 +623,9 @@ export function Dashboard({
                 {date === today && (
                   <span className="rounded-sm bg-foreground px-1.5 py-0.5 text-xs font-bold text-background">今日</span>
                 )}
+                {holidayName(date) && (
+                  <span className="text-sm font-bold text-[color:var(--holiday)]">{holidayName(date)}</span>
+                )}
               </span>
             ) : (
               <span className="ml-1 text-lg font-bold">{label}</span>
@@ -678,8 +688,12 @@ export function Dashboard({
             now={now}
             categories={monthCategories}
             onToggleCategory={toggleMonth}
+            selected={date}
+            onSelect={setDate}
             onOpenDay={openDay}
             onAdd={addOnDay}
+            leaving={leaving}
+            handlers={handlers}
           />
         )}
         </div>

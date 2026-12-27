@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { holidayName } from "@/lib/holidays";
 import { cssVar, OVERDUE_COLOR } from "@/lib/colors";
 import { WEEKDAY_LABELS, weekdayOf, isOverdue, type Ymd } from "@/lib/date";
 import { isRepeating, selectDay, type ScheduleData } from "@/lib/schedule";
@@ -120,6 +121,7 @@ export function WeekView({
           const s = selectDay(data, day, today, "due-on-day");
           const wd = weekdayOf(day);
           const isToday = day === today;
+          const holiday = holidayName(day);
           const empty =
             s.event.length + s.today.active.length + s.today.done.length +
               s.deadline.active.length + s.deadline.done.length +
@@ -148,18 +150,25 @@ export function WeekView({
               <button
                 type="button"
                 onClick={() => onOpenDay(day)}
-                className="flex flex-1 items-baseline gap-1 px-2 py-1.5 text-left hover:bg-foreground/5"
+                className="flex min-w-0 flex-1 items-baseline gap-1 px-2 py-1.5 text-left hover:bg-foreground/5"
                 aria-label={`${day}の4区分を開く`}
               >
-                <span className="text-xl font-bold tabular-nums">{Number(day.slice(8))}</span>
+                <span className={cn("text-xl font-bold tabular-nums", holiday && "text-[color:var(--holiday)]")}>
+                  {Number(day.slice(8))}
+                </span>
                 <span
                   className={cn(
                     "text-xs",
-                    wd === 0 ? "text-rose-500" : wd === 6 ? "text-sky-600" : "text-muted-foreground",
+                    holiday
+                      ? "text-[color:var(--holiday)]"
+                      : wd === 0 ? "text-rose-500" : wd === 6 ? "text-sky-600" : "text-muted-foreground",
                   )}
                 >
                   {WEEKDAY_LABELS[wd]}
                 </span>
+                {holiday && (
+                  <span className="min-w-0 truncate text-[11px] text-[color:var(--holiday)]">{holiday}</span>
+                )}
                 {isToday && (
                   <span className="ml-auto whitespace-nowrap rounded-sm bg-foreground px-1 text-[11px] font-bold text-background">今日</span>
                 )}

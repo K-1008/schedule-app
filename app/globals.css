@@ -35,6 +35,8 @@
     --note-base: #ffffff;
     --note-tint: 22%;
     --note-shadow: 0 0 0 1px hsl(220 14% 86%);
+    /* 祝日の日付と名前（赤は期限切れ専用なのでピンク） */
+    --holiday: #db2777;
   }
   .dark {
     /* 夜のノート: 濃い紺の下地にうっすら方眼、少し明るい紺の紙 */
@@ -67,6 +69,7 @@
     --note-base: #1a2234;
     --note-tint: 34%;
     --note-shadow: 0 0 0 1px hsl(222 18% 27%);
+    --holiday: #f472b6;
   }
 }
 
