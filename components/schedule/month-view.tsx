@@ -6,7 +6,7 @@ import { cssVar, OVERDUE_COLOR } from "@/lib/colors";
 import { WEEKDAY_LABELS, formatMd, isOverdue, type Ymd } from "@/lib/date";
 import { selectDay, type ScheduleData } from "@/lib/schedule";
 import { holidayName } from "@/lib/holidays";
-import { countOverdueStudyReviews, selectStudyReviews } from "@/lib/study";
+import { countOverdueStudyReviews, selectStudyReviews, studyItemUrl } from "@/lib/study";
 import { Check, ChevronRight, Plus, X } from "lucide-react";
 import { CATEGORY_LABELS, type Task } from "@/lib/types";
 import { MONTH_CATEGORY_CHOICES, type MonthCategory } from "@/lib/settings";
@@ -53,7 +53,7 @@ function useFitRows(rows: number) {
   return { ref, fit };
 }
 
-type Item = { key: string; color: string; time: string; title: string; done?: boolean };
+type Item = { key: string; color: string; time: string; title: string; done?: boolean; /** PC でこの付箋を押したとき */ open: () => void };
 
 const CHOICE_LABELS: Record<MonthCategory, string> = {
   event: "予定",
@@ -119,8 +119,9 @@ export function CategoryToggles({
 function MonthItem({ item, index, maxPc }: { item: Item; index: number; maxPc: number }) {
   return (
     <span
+      data-item-key={item.key}
       className={cn(
-        "note w-full min-w-0 items-center gap-1 px-1 py-px text-[10px] leading-tight shadow-none sm:text-xs",
+        "note w-full min-w-0 items-center gap-1 px-1 py-px text-[10px] leading-tight shadow-none sm:text-xs md:hover:brightness-95 md:hover:shadow-[0_0_0_1px_var(--note-color)]",
         index >= MAX_MOBILE ? "hidden sm:flex" : "flex",
         index >= maxPc && "sm:hidden",
       )}
@@ -422,12 +423,14 @@ export function MonthView({
                 color: cssVar("event"),
                 time: eventShortTime(e, day),
                 title: e.title,
+                open: () => handlers.onEditEvent(e),
               })),
               ...(shows("deadline") ? s.deadline.active : []).map((t) => ({
                 key: `d-${t.id}`,
                 color: isOverdue(t.due_date!, t.due_time, now) ? OVERDUE_COLOR : cssVar("deadline"),
                 time: t.due_time ? `〆${t.due_time.slice(0, 5)}` : "〆",
                 title: t.title,
+                open: () => handlers.onEditTask(t),
               })),
               ...(shows("today") ? [...s.today.active, ...s.today.done] : []).map((t) => ({
                 key: `t-${t.id}`,
@@ -435,16 +438,18 @@ export function MonthView({
                 time: "",
                 title: t.title,
                 done: t.done,
+                open: () => handlers.onEditTask(t),
               })),
               // 復習アプリの復習は「今日のタスク」の区分として出す。遅れている分は今日のマスに件数だけ
               ...(shows("today") && day === today && overdueReviews > 0
-                ? [{ key: "review-overdue", color: OVERDUE_COLOR, time: "復習", title: `遅れ ${overdueReviews}件` }]
+                ? [{ key: "review-overdue", color: OVERDUE_COLOR, time: "復習", title: `遅れ ${overdueReviews}件`, open: () => onOpenDay(today) }]
                 : []),
               ...(shows("today") ? s.review : []).map((r) => ({
                 key: `review-${r.id}`,
                 color: cssVar("today"),
                 time: "復習",
                 title: r.title,
+                open: () => window.open(studyItemUrl(r.id), "_blank", "noopener"),
               })),
               ...(shows("routine") ? [...s.routine.active, ...s.routine.done] : []).map((t) => ({
                 key: `r-${t.id}`,
@@ -452,6 +457,7 @@ export function MonthView({
                 time: "",
                 title: t.title,
                 done: s.routine.done.includes(t),
+                open: () => handlers.onEditTask(t),
               })),
             ];
             const inMonth = day.slice(0, 7) === ym;
@@ -465,8 +471,17 @@ export function MonthView({
                 data-month-day
                 // その日を選ぶ。PC は横に小さな窓で一覧を出し（もう一度押すと閉じる）、スマホはカレンダーの下に出す
                 onClick={(e) => {
+                  const wide = window.matchMedia("(min-width: 768px)").matches;
+                  // PC: マスの中の付箋を押したら、その項目をすぐ開く（予定・タスクは編集画面、復習は復習アプリ）
+                  const key = wide && e.target instanceof Element ? e.target.closest("[data-item-key]")?.getAttribute("data-item-key") : null;
+                  const item = key ? items.find((x) => x.key === key) : undefined;
+                  if (item) {
+                    setPopover(null);
+                    item.open();
+                    return;
+                  }
                   onSelect(day);
-                  if (!window.matchMedia("(min-width: 768px)").matches) return;
+                  if (!wide) return;
                   const rect = e.currentTarget.getBoundingClientRect();
                   setPopover((p) => (p?.day === day ? null : { day, rect }));
                 }}
