@@ -6,12 +6,12 @@ import { cssVar, OVERDUE_COLOR } from "@/lib/colors";
 import { WEEKDAY_LABELS, formatMd, isOverdue, type Ymd } from "@/lib/date";
 import { selectDay, type ScheduleData } from "@/lib/schedule";
 import { holidayName } from "@/lib/holidays";
-import { countOverdueStudyReviews } from "@/lib/study";
+import { countOverdueStudyReviews, selectStudyReviews } from "@/lib/study";
 import { Check, ChevronRight, Plus, X } from "lucide-react";
 import { CATEGORY_LABELS, type Task } from "@/lib/types";
 import { MONTH_CATEGORY_CHOICES, type MonthCategory } from "@/lib/settings";
 import { deadlineInfo, eventShortTime } from "./format";
-import { leavingKey, type DayHandlers } from "./day-view";
+import { leavingKey, ReviewRow, type DayHandlers } from "./day-view";
 import { CheckCircle, ItemRow, Meta } from "./section";
 
 const HEAD = [1, 2, 3, 4, 5, 6, 0];
@@ -170,6 +170,8 @@ function DayPanel({
   onOpenDay: (day: Ymd) => void;
 }) {
   const s = selectDay(data, day, today, "due-on-day");
+  // 復習アプリの復習は日の表示と同じく、今日なら遅れている分も出す
+  const reviews = selectStudyReviews(data.reviews, day, today, true);
   const holiday = holidayName(day);
   const label = (text: string) => <span className="font-medium">{text}</span>;
   const check = (category: "today" | "routine", t: Task, done: boolean) => (
@@ -204,8 +206,9 @@ function DayPanel({
         />
       );
     }),
-    ...(["today", "routine"] as const).flatMap((c) =>
-      [...s[c].active.map((t) => [t, false] as const), ...s[c].done.map((t) => [t, true] as const)].map(([t, done]) => (
+    // 今日のタスク → 復習アプリの復習 → 定期タスク（日の表示で今日のタスクの欄に復習を並べるのと同じ順）
+    ...(["today", "routine"] as const).flatMap((c) => [
+      ...[...s[c].active.map((t) => [t, false] as const), ...s[c].done.map((t) => [t, true] as const)].map(([t, done]) => (
         <ItemRow
           key={`${c}-${t.id}`}
           leaving={leaving.has(leavingKey(c, t.id, day))}
@@ -217,7 +220,8 @@ function DayPanel({
           onEdit={() => handlers.onEditTask(t)}
         />
       )),
-    ),
+      ...(c === "today" ? reviews.map((r) => <ReviewRow key={`review-${r.id}`} review={r} today={today} />) : []),
+    ]),
   ];
   return (
     <section className={cn("sheet", className)} aria-label={`${formatMd(day)}の予定とタスク`}>

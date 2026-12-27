@@ -26,6 +26,34 @@ export function leavingKey(category: Category, taskId: string, day: Ymd): string
   return `${category}:${taskId}:${day}`;
 }
 
+/** 復習アプリの復習の行。チェックの代わりに本の印を付け、押すと復習アプリでその問題を開く(評価はそちらで付ける) */
+export function ReviewRow({ review: r, today }: { review: StudyReview; today: Ymd }) {
+  const overdue = studyOverdueLabel(r, today);
+  return (
+    <ItemRow
+      title={r.title}
+      sub={
+        <Meta
+          parts={[
+            "復習アプリ",
+            r.tag,
+            overdue && (
+              <span key="o" className="font-semibold text-[color:var(--c-overdue)]">{overdue}</span>
+            ),
+          ]}
+        />
+      }
+      accent={overdue ? OVERDUE_COLOR : undefined}
+      onEdit={() => window.open(studyItemUrl(r.id), "_blank", "noopener")}
+      check={
+        <span className="grid h-5 w-5 shrink-0 place-items-center" aria-hidden>
+          <BookOpen className="h-4 w-4" style={{ color: cssVar("today") }} />
+        </span>
+      }
+    />
+  );
+}
+
 export function DayView({
   sections,
   day,
@@ -95,35 +123,7 @@ export function DayView({
       );
     });
 
-  // 復習アプリの今日の復習。チェックの代わりに本の印を付け、押すと復習アプリでその問題を開く(評価はそちらで付ける)
-  const reviewRows = (reviews: StudyReview[]) =>
-    reviews.map((r) => {
-      const overdue = studyOverdueLabel(r, today);
-      return (
-        <ItemRow
-          key={`review:${r.id}`}
-          title={r.title}
-          sub={
-            <Meta
-              parts={[
-                "復習アプリ",
-                r.tag,
-                overdue && (
-                  <span key="o" className="font-semibold text-[color:var(--c-overdue)]">{overdue}</span>
-                ),
-              ]}
-            />
-          }
-          accent={overdue ? OVERDUE_COLOR : undefined}
-          onEdit={() => window.open(studyItemUrl(r.id), "_blank", "noopener")}
-          check={
-            <span className="grid h-5 w-5 shrink-0 place-items-center" aria-hidden>
-              <BookOpen className="h-4 w-4" style={{ color: cssVar("today") }} />
-            </span>
-          }
-        />
-      );
-    });
+  const reviewRows = (reviews: StudyReview[]) => reviews.map((r) => <ReviewRow key={`review:${r.id}`} review={r} today={today} />);
 
   const taskSection = (category: "today" | "routine" | "deadline") => {
     const s = sections[category];
