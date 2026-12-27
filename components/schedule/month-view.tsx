@@ -7,7 +7,7 @@ import { WEEKDAY_LABELS, formatMd, isOverdue, type Ymd } from "@/lib/date";
 import { selectDay, type ScheduleData } from "@/lib/schedule";
 import { holidayName } from "@/lib/holidays";
 import { countOverdueStudyReviews } from "@/lib/study";
-import { Check, ChevronRight, Plus } from "lucide-react";
+import { Check, ChevronRight, Plus, X } from "lucide-react";
 import { CATEGORY_LABELS, type Task } from "@/lib/types";
 import { MONTH_CATEGORY_CHOICES, type MonthCategory } from "@/lib/settings";
 import { deadlineInfo, eventShortTime } from "./format";
@@ -155,8 +155,11 @@ function DayPanel({
   onAdd,
   onOpenDay,
   className,
+  onClose,
 }: {
   className?: string;
+  /** PC の窓のときだけ: 右上に「×」を出す */
+  onClose?: () => void;
   day: Ymd;
   data: ScheduleData;
   today: Ymd;
@@ -244,6 +247,17 @@ function DayPanel({
             この日を開く
             <ChevronRight className="h-4 w-4" />
           </button>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="-mr-2 grid h-9 w-9 place-items-center rounded text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
+              aria-label="閉じる"
+              title="閉じる"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </span>
       </header>
       {rows.length === 0 ? (
@@ -501,7 +515,7 @@ export function MonthView({
       <DayPanel day={selected} className="mt-4 md:hidden" {...panelProps} />
       {popover && (
         <DayPopover rect={popover.rect} onClose={() => setPopover(null)}>
-          <DayPanel day={popover.day} className="shadow-none" {...panelProps} />
+          <DayPanel day={popover.day} className="shadow-none" onClose={() => setPopover(null)} {...panelProps} />
         </DayPopover>
       )}
     </div>
