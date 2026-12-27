@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { cssVar, OVERDUE_COLOR } from "@/lib/colors";
+import { cssVar, OVERDUE_COLOR, eventColor } from "@/lib/colors";
 import { WEEKDAY_LABELS, formatMd, isOverdue, type Ymd } from "@/lib/date";
 import { selectDay, type ScheduleData } from "@/lib/schedule";
 import { holidayName } from "@/lib/holidays";
@@ -189,7 +189,7 @@ function DayPanel({
         key={`e-${e.id}`}
         title={e.title}
         sub={<Meta parts={[label("予定"), eventShortTime(e, day), e.memo]} />}
-        accent={cssVar("event")}
+        accent={eventColor(e)}
         onEdit={() => handlers.onEditEvent(e)}
       />
     )),
@@ -420,7 +420,7 @@ export function MonthView({
             const items: Item[] = [
               ...(shows("event") ? s.event : []).map((e) => ({
                 key: `e-${e.id}`,
-                color: cssVar("event"),
+                color: eventColor(e),
                 time: eventShortTime(e, day),
                 title: e.title,
                 open: () => handlers.onEditEvent(e),

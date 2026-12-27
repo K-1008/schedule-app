@@ -34,6 +34,16 @@ export const COLOR_CHOICES: { value: string; name: string }[] = [
 
 const ALLOWED = new Set(COLOR_CHOICES.map((c) => c.value));
 
+/** 予定だけの色として使ってよい値か（選択肢の色だけ。style に入れるので形も縛る） */
+export function isEventColor(v: unknown): v is string {
+  return typeof v === "string" && ALLOWED.has(v.toLowerCase());
+}
+
+/** 予定を描く色: 予定だけの色があればそれ、なければ「予定」の区分の色（CSS変数） */
+export function eventColor(e: { color?: string | null }): string {
+  return isEventColor(e.color) ? e.color.toLowerCase() : cssVar("event");
+}
+
 /** DBの値を検証して初期色と合成する（不正な値や赤は初期色に戻す） */
 export function resolveColors(stored: unknown): Colors {
   const result: Colors = { ...DEFAULT_COLORS };

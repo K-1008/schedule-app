@@ -150,6 +150,8 @@ export type EventInput = {
   repeat_weekdays?: number[];
   repeat_until?: Ymd | null;
   repeat_skips?: Ymd[];
+  // 予定だけの色（送らなければ null＝区分の色。SQL実行前でも保存できるよう、色を選んだときだけ送る）
+  color?: string | null;
 };
 
 export async function createEvent(input: EventInput): Promise<ScheduleEvent> {

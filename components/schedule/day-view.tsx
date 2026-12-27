@@ -2,7 +2,7 @@
 
 import { BookOpen, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { cssVar, OVERDUE_COLOR } from "@/lib/colors";
+import { cssVar, OVERDUE_COLOR, eventColor } from "@/lib/colors";
 import { formatMd, type Ymd } from "@/lib/date";
 import { repeatLabel, weekdaysLabel, type DaySections } from "@/lib/schedule";
 import { CATEGORY_LABELS, CATEGORY_LABELS_FOR_DAY, type Category, type ScheduleEvent, type StudyReview, type Task } from "@/lib/types";
@@ -188,7 +188,7 @@ export function DayView({
             check={
               <span
                 className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"
-                style={{ background: cssVar("event") }}
+                style={{ background: eventColor(e) }}
               />
             }
           />

@@ -5,8 +5,9 @@
 import { addDays, formatMd, isOverdue, toJst, type Ymd } from "./date.ts";
 import { selectDay, type ScheduleData } from "./schedule.ts";
 import type { Colors, ScheduleEvent, Task } from "./types.ts";
+import { isEventColor } from "./colors.ts";
 
-export type WidgetItem = { title: string; sub?: string; overdue?: boolean };
+export type WidgetItem = { title: string; sub?: string; overdue?: boolean; /** 予定だけの色（あるときだけ） */ color?: string };
 export type WidgetSection = {
   key: "today" | "event" | "routine" | "deadline";
   label: string;
@@ -78,7 +79,14 @@ export function buildWidgetData(
         `${prefix}のタスク`,
         s.today.active.map((t) => withSub(t.title, t.do_date && t.do_date < today ? "繰り越し" : undefined)),
       ),
-      section("event", `${prefix}の予定`, s.event.map((e) => withSub(e.title, eventSub(e, day)))),
+      section(
+        "event",
+        `${prefix}の予定`,
+        s.event.map((e) => {
+          const item = withSub(e.title, eventSub(e, day));
+          return isEventColor(e.color) ? { ...item, color: e.color.toLowerCase() } : item;
+        }),
+      ),
       section("routine", "定期タスク", s.routine.active.map((t) => ({ title: t.title }))),
       section("deadline", "締め切り", s.deadline.active.map((t) => deadlineItem(t, day, today, now))),
     ],

@@ -32,6 +32,8 @@ Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Aut
 - スマホは「今日」「月」の表示で横スワイプすると前後の日・月へ移る（左へ＝次、右へ＝前。components/schedule/use-swipe.ts）。週は週の中を横スクロールするので付けない。画面の端から始めた動きは無視する
 - 週表示（PC）では今日のタスク・締め切り・予定をドラッグで別の日へ動かせる（予定は時刻と長さを保つ）。定期タスク・完了済み・繰り返しの予定は動かせない
 - 締め切りは「終日」か「時刻指定」。近い順に並べる。期限切れは赤: 終日は due_date の翌日0時から、時刻指定はその時刻を過ぎたら。今日が締め切りなら期限切れにしない
+- 予定は1件ずつ色を選べる（events.color。編集画面の「色」で設定画面と同じ選択肢から。空なら「予定」の区分の色。赤は不可）。日・週・月・月の窓・ウィジェットの付箋や丸に使い、見出しは区分の色のまま。lib/colors.ts の eventColor を通す
+- PCのキーボード操作: ← → 前後・t 今日・d/w/m 日週月・n 追加（右下の「＋」と同じ）・? 一覧。入力中・編集画面や確認が開いているとき・Ctrl などと一緒のときは効かない。一覧は上部の設定の左の薄いキーボードの印（components/schedule/keyboard-help.tsx、PCだけ）
 - 予定はGoogleカレンダーのように「終日」か「開始〜終了の日時」を選ぶ。複数日にまたがってよく、またがる日すべてに表示する
 - 予定の時刻の表示（日・週・月・ウィジェット共通）: その日に始まる時間指定の予定だけ開始時刻（10:00）を出す。終日・前の日から続くものは何も出さない（components/schedule/format.ts の eventShortTime）
 - 予定は「毎日・毎週（曜日を選ぶ）・毎月（同じ日、無い月は飛ばす）」で繰り返せる。行の日時が1回目、終わりの日は任意。1回だけ「休み」にでき（repeat_skips）、内容や時間の変更はすべての回に反映する（1回だけの変更は作らない）。どの日に出るかは lib/schedule.ts の occurrenceOn で決める
@@ -59,7 +61,7 @@ Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Aut
 - RLSを変えたら supabase/checks/rls_check.sql をSQL Editorで実行し、ok がすべて true か確かめる
 
 ## Claude連携（MCP）
-- 窓口は app/api/mcp/route.ts。ツールは lib/mcp/tools.ts（list_items / add_task / update_task / delete_task / complete_task / uncomplete_task / postpone_task / add_event / update_event / delete_event / skip_event_occurrence。予定の変更・削除は繰り返しならすべての回に効く。削除は1件ずつ（まとめて消すツールは作らない）。設定・アカウントの操作は入れない）、入力チェックと文章化は lib/mcp/core.ts（テストあり）
+- 窓口は app/api/mcp/route.ts。ツールは lib/mcp/tools.ts（list_items / add_task / update_task / delete_task / complete_task / uncomplete_task / postpone_task / add_event / update_event / delete_event / skip_event_occurrence。予定の変更・削除は繰り返しならすべての回に効く。add_event・update_event の color で予定の色（色の名前）を付けられる。削除は1件ずつ（まとめて消すツールは作らない）。設定・アカウントの操作は入れない）、入力チェックと文章化は lib/mcp/core.ts（テストあり）
 - 本人確認は lib/mcp/auth.ts: Supabase の OAuth サーバーが発行したトークンを getClaims で確かめ、そのトークンでDBを読み書きする（RLS が効く）。トークンがなければ 401
 - /.well-known/oauth-protected-resource/api/mcp でログイン先（Supabase Auth）を知らせる。api/mcp と .well-known は proxy.ts のログイン確認から外している
 - 許可画面は app/oauth/consent（Supabase の Authorization Path）。許可・拒否は Server Action（CSRF対策。API ルートにしない）
@@ -79,7 +81,7 @@ Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Aut
 
 ## iPhone ウィジェット（Scriptable）
 - スクリプトは widget/schedule-widget.js（1ファイル。鍵やトークンを書かない。使い方は widget/README.md）
-- 予定は時間指定のときだけ開始時刻を出す（終日・前の日から続くものは時刻なし）
+- 予定は時間指定のときだけ開始時刻を出す（終日・前の日から続くものは時刻なし）。予定だけの色があれば頭に小さな丸
 - ウィジェットの Parameter に「明日」と入れると、同じ4区分を明日の分で出す（見出しに「明日」の札と日付。GET /api/widget?day=tomorrow）
 - 表示内容は GET /api/widget（Bearer は Supabase のログインのトークン、lib/mcp/auth.ts の verifyToken で確かめる）。中身は lib/widget.ts（selectDay を使う、テストあり）
 - 初回ログイン用に /api/widget/config が Supabase の URL と publishable キー（公開の値）を返す。api/widget と api/widget/config は proxy.ts のログイン確認から外している
@@ -108,7 +110,7 @@ Next.js（App Router）/ TypeScript / Tailwind CSS / Supabase（PostgreSQL + Aut
 |---|---|---|
 | tasks | id, user_id, title, memo, kind（today / routine / deadline / someday）, weekdays（int[]）, do_date（date）, due_date（date）, due_time（time、空なら終日）, done, done_at, created_at | 今日のタスク・定期タスク・締め切り・いつかやる |
 | routine_logs | id, task_id, user_id, done_on（date） | 定期タスクをその日に終えた記録（task_id + done_on で一意） |
-| events | id, user_id, title, memo, all_day（bool）, start_date, end_date（date、終日用）, start_at, end_at（timestamptz、時間指定用）, repeat（none / daily / weekly / monthly）, repeat_weekdays（smallint[]、空なら1回目の曜日）, repeat_until（date）, repeat_skips（date[]） | 予定（繰り返しは行の日時が1回目） |
+| events | id, user_id, title, memo, all_day（bool）, start_date, end_date（date、終日用）, start_at, end_at（timestamptz、時間指定用）, repeat（none / daily / weekly / monthly）, repeat_weekdays（smallint[]、空なら1回目の曜日）, repeat_until（date）, repeat_skips（date[]）, color（text、#rrggbb、空なら区分の色） | 予定（繰り返しは行の日時が1回目） |
 | user_settings | user_id（主キー）, colors（jsonb）, month_categories（text[]、初期値 {event,deadline}）, updated_at | 区分ごとの色・月表示に出す区分 |
 
 colors の例: `{"today":"#8b5cf6","event":"#22c55e","routine":"#f97316","deadline":"#3b82f6"}`。行がなければ初期色。

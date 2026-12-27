@@ -248,3 +248,16 @@ test("一覧の文章: 完了したものを id 付きで出し、休みの回�
   assert.match(day, /この日に完了したもの[^\n]*\n- 洗濯（今日のタスク） \[id: f1\]/);
   assert.match(day, /ゼミ（13:00〜14:00、毎週 水、休み: 12月23日）/);
 });
+
+test("予定の色: 名前か #rrggbb、空でいつもの色、赤や知らない色はエラー", async () => {
+  const { parseEventColor, buildEventRow } = await import("./core.ts");
+  assert.deepEqual(parseEventColor("青"), { ok: true, value: "#3b82f6" });
+  assert.deepEqual(parseEventColor("#3B82F6"), { ok: true, value: "#3b82f6" });
+  assert.deepEqual(parseEventColor(""), { ok: true, value: null });
+  assert.equal(parseEventColor("赤").ok, false);
+  assert.equal(parseEventColor("#dc2626").ok, false);
+  const row = buildEventRow({ title: "面接", all_day: true, start: "2026-12-28", color: "緑" });
+  assert.ok(row.ok && row.value.color === "#22c55e");
+  const plain = buildEventRow({ title: "面接", all_day: true, start: "2026-12-28" });
+  assert.ok(plain.ok && !("color" in plain.value));
+});

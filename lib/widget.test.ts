@@ -92,3 +92,12 @@ test("ウィジェット: 明日の4区分（予定は開始時刻だけ、前�
   assert.deepEqual(routine.items, [{ title: "thu" }]);
   assert.deepEqual(deadline.items, [{ title: "dueTmr", sub: "明日 09:00", overdue: false }]);
 });
+
+test("予定だけの色はウィジェットの行に付ける（不正な値は付けない）", () => {
+  const ev = (id: string, color: string | null) => ({
+    id, user_id: "u", title: id, memo: null, all_day: true, start_date: TODAY, end_date: TODAY, start_at: null, end_at: null, color,
+  });
+  const w = buildWidgetData({ tasks: [], logs: [], events: [ev("a", "#3b82f6"), ev("b", null), ev("c", "red;x")] }, COLORS, "#dc2626", TODAY, NOW);
+  const items = w.sections[1].items;
+  assert.deepEqual(items.map((i) => i.color), ["#3b82f6", undefined, undefined]);
+});

@@ -64,6 +64,8 @@ export type ScheduleEvent = {
   repeat_until?: Ymd | null;
   /** 休みにした回の開始日 */
   repeat_skips?: Ymd[];
+  /** この予定だけの色（'#rrggbb'）。null なら「予定」の区分の色。列を足すSQLの実行前は無い */
+  color?: string | null;
   /** 画面用（DBには無い）: 繰り返しの何回目か＝その回の開始日 */
   occurrence?: Ymd;
 };

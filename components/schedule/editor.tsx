@@ -5,7 +5,7 @@ import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { cssVar } from "@/lib/colors";
+import { COLOR_CHOICES, cssVar, isEventColor } from "@/lib/colors";
 import { addDays, formatMd, jstToIso, toJst, weekdayOf, WEEKDAY_LABELS, type Ymd } from "@/lib/date";
 import type { EventInput, TaskInput } from "@/lib/data";
 import { CATEGORIES, type Category, type Repeat, type ScheduleEvent, type Task } from "@/lib/types";
@@ -69,6 +69,8 @@ type FormState = {
   repeatWeekdays: number[];
   repeatUntil: Ymd | "";
   repeatSkips: Ymd[];
+  /** 予定だけの色。null なら「予定」の区分の色 */
+  color: string | null;
 };
 
 function initialState(target: EditTarget, today: Ymd, now: Date): FormState {
@@ -90,6 +92,7 @@ function initialState(target: EditTarget, today: Ymd, now: Date): FormState {
     repeatWeekdays: [],
     repeatUntil: "",
     repeatSkips: [],
+    color: null,
   };
   if (target.mode === "create") {
     const d = target.defaultDate < today ? today : target.defaultDate;
@@ -126,6 +129,7 @@ function initialState(target: EditTarget, today: Ymd, now: Date): FormState {
     repeatWeekdays: e.repeat_weekdays ?? [],
     repeatUntil: e.repeat_until ?? "",
     repeatSkips: e.repeat_skips ?? [],
+    color: isEventColor(e.color) ? e.color.toLowerCase() : null,
   } as const;
   if (e.all_day) {
     return {
@@ -263,16 +267,19 @@ export function Editor({
             f.repeat === "daily" ? "毎日繰り返す予定は1日以内の長さにしてください" : "繰り返す予定は7日以内の長さにしてください",
           );
         }
+        // 色は、選んだときと、すでに列のある予定を直すときだけ送る（SQL実行前でも色なしなら保存できるように）
+        const sendColor = f.color !== null || (target.mode === "edit-event" && target.event.color !== undefined);
+        const color = sendColor ? { color: f.color } : {};
         let input: EventInput;
         if (f.allDay) {
           if (f.endDate < f.startDate) throw new Error("終了日は開始日以降にしてください");
-          input = { title, memo, all_day: true, start_date: f.startDate, end_date: f.endDate, start_at: null, end_at: null, ...(sendRepeat ? repeat : {}) };
+          input = { title, memo, all_day: true, start_date: f.startDate, end_date: f.endDate, start_at: null, end_at: null, ...(sendRepeat ? repeat : {}), ...color };
         } else {
           if (!f.startTime || !f.endTime) throw new Error("時刻を入力してください");
           const startAt = jstToIso(f.startDate, f.startTime);
           const endAt = jstToIso(f.endDate, f.endTime);
           if (endAt < startAt) throw new Error("終了は開始より後にしてください");
-          input = { title, memo, all_day: false, start_date: null, end_date: null, start_at: startAt, end_at: endAt, ...(sendRepeat ? repeat : {}) };
+          input = { title, memo, all_day: false, start_date: null, end_date: null, start_at: startAt, end_at: endAt, ...(sendRepeat ? repeat : {}), ...color };
         }
         await onSaveEvent(input, target.mode === "edit-event" ? target.event.id : undefined);
       } else {
@@ -487,6 +494,32 @@ export function Editor({
                 {!f.allDay && (
                   <input type="time" className={cn(inputCls, "w-32")} value={f.endTime} onChange={(e) => set({ endTime: e.target.value })} required />
                 )}
+              </div>
+
+              <span className="mt-2">色</span>
+              <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="色">
+                {[{ value: null, name: "予定の色" }, ...COLOR_CHOICES].map((c) => {
+                  const on = f.color === c.value;
+                  const bg = c.value ?? cssVar("event");
+                  return (
+                    <button
+                      key={c.value ?? "default"}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      aria-label={c.value ? c.name : "予定の色（いつもの色）"}
+                      title={c.value ? c.name : "予定の色（いつもの色）"}
+                      onClick={() => set({ color: c.value })}
+                      className={cn(
+                        "grid h-9 w-9 place-items-center rounded-full md:h-7 md:w-7",
+                        on && "ring-2 ring-foreground ring-offset-2 ring-offset-card",
+                      )}
+                      style={{ background: bg }}
+                    >
+                      {c.value === null && <span className="text-[10px] font-bold text-white">既定</span>}
+                    </button>
+                  );
+                })}
               </div>
 
               <span className="mt-2">繰り返し</span>

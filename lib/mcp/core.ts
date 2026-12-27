@@ -17,6 +17,7 @@ import {
 import { isRepeating, occurrenceOn, repeatLabel, selectDay, selectSomeday, weekdaysLabel, type ScheduleData } from "../schedule.ts";
 import type { Repeat, ScheduleEvent, Task, TaskKind } from "../types.ts";
 import { studyItemUrl, studyOverdueLabel } from "../study.ts";
+import { COLOR_CHOICES } from "../colors.ts";
 
 export type Range = "day" | "week" | "month";
 
@@ -64,8 +65,9 @@ export function eventWhen(e: ScheduleEvent): string {
 
 function eventLine(e: ScheduleEvent): string {
   const rep = repeatLabel(e);
+  const colorName = e.color ? COLOR_CHOICES.find((c) => c.value === e.color)?.name : undefined;
   const skips = rep && e.repeat_skips?.length ? `、休み: ${e.repeat_skips.map((d) => formatMd(d, false)).join("・")}` : "";
-  return `- ${e.title}（${eventWhen(e)}${rep ? `、${rep}` : ""}${skips}）${e.memo ? ` メモ: ${e.memo}` : ""} [id: ${e.id}]`;
+  return `- ${e.title}（${eventWhen(e)}${rep ? `、${rep}` : ""}${skips}${colorName ? `、色: ${colorName}` : ""}）${e.memo ? ` メモ: ${e.memo}` : ""} [id: ${e.id}]`;
 }
 
 function deadlineWhen(t: Task, now: Date): string {
@@ -215,6 +217,8 @@ export type AddEventInput = {
   repeat?: Repeat;
   repeat_weekdays?: number[];
   repeat_until?: string;
+  /** 色の名前（青・緑 など設定画面と同じ）か #rrggbb。空文字か「予定の色」でいつもの色 */
+  color?: string;
 };
 
 export type EventRow = {
@@ -229,7 +233,17 @@ export type EventRow = {
   repeat_weekdays?: number[];
   repeat_until?: Ymd | null;
   repeat_skips?: Ymd[];
+  color?: string | null;
 };
+
+/** 色の指定（名前か #rrggbb）を、予定の color 列の値にする。空・「予定の色」は null（いつもの色） */
+export function parseEventColor(v: string): Result<string | null> {
+  const t = v.trim();
+  if (t === "" || t === "予定の色" || t === "なし") return ok(null);
+  const hit = COLOR_CHOICES.find((c) => c.name === t || c.value === t.toLowerCase());
+  if (hit) return ok(hit.value);
+  return fail(`色は次から選んでください: ${COLOR_CHOICES.map((c) => c.name).join("・")}（空文字でいつもの色）`);
+}
 
 function parseLocal(s: string): { date: Ymd; time: string } | null {
   const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})$/.exec(s);
@@ -297,6 +311,11 @@ export function buildEventRow(input: AddEventInput): Result<EventRow> {
     row.repeat_weekdays = repeat === "weekly" ? days : [];
     row.repeat_until = input.repeat_until ?? null;
   }
+  if (input.color !== undefined) {
+    const color = parseEventColor(input.color);
+    if (!color.ok) return color;
+    row.color = color.value;
+  }
   return ok(row);
 }
 
@@ -328,6 +347,8 @@ export type UpdateEventInput = {
   repeat_weekdays?: number[];
   /** 空文字で終わりの日を消す（ずっと繰り返す） */
   repeat_until?: string;
+  /** 色の名前か #rrggbb。空文字でいつもの色に戻す */
+  color?: string;
 };
 
 /** 予定の今の日時を、add_event と同じ形（日本時間）の start/end にする */
@@ -393,6 +414,7 @@ export function buildEventUpdate(e: ScheduleEvent, input: UpdateEventInput): Res
     repeat,
     repeat_weekdays: input.repeat_weekdays ?? (sameRepeat ? e.repeat_weekdays : undefined),
     repeat_until: untilIn,
+    color: input.color,
   });
   if (!built.ok) return built;
   const row = built.value;

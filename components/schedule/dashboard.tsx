@@ -40,6 +40,7 @@ function eventDates(e: ScheduleEvent): Partial<EventInput> {
 }
 import { toggleMonthCategory, type MonthCategory } from "@/lib/settings";
 import { useSwipe } from "./use-swipe";
+import { KeyboardHelp } from "./keyboard-help";
 import { fetchRange, viewRange, VIEW_COOKIE, type View } from "@/lib/view";
 import { holidayName } from "@/lib/holidays";
 import { selectDay, selectSomeday, shiftEvent, type ScheduleData } from "@/lib/schedule";
@@ -508,6 +509,50 @@ export function Dashboard({
   const swipeRef = useSwipe<HTMLDivElement>(swipeOn, move);
   // 週・月の表示から、その日に追加する（まず予定として開き、編集画面で種類を変えられる）
   const addOnDay = (day: Ymd) => setEditing({ mode: "create", category: "event", defaultDate: day });
+  // 右下の「＋」と n キー: 日の表示（スマホ）はいま開いている区分に、ほかは表示中の日に予定として追加
+  const addNew = () =>
+    view === "day" && !window.matchMedia("(min-width: 768px)").matches
+      ? setEditing({ mode: "create", category: mobileTab, defaultDate: mobileTab === "someday" ? today : date })
+      : addOnDay(date);
+
+  // ---- キーボード操作（PC。一覧は keyboard-help.tsx） ----
+  const [helpOpen, setHelpOpen] = useState(false);
+  const keyActions = useRef<(e: KeyboardEvent) => void>(() => {});
+  useEffect(() => {
+    keyActions.current = (e) => {
+      if (e.key === "?") {
+        e.preventDefault();
+        setHelpOpen((o) => !o);
+        return;
+      }
+      const go: Record<string, () => void> = {
+        ArrowLeft: () => move(-1),
+        ArrowRight: () => move(1),
+        t: () => setDate(today),
+        d: () => setView("day"),
+        w: () => setView("week"),
+        m: () => setView("month"),
+        n: () => addNew(),
+      };
+      const action = go[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+      if (!action) return;
+      e.preventDefault();
+      setHelpOpen(false);
+      action();
+    };
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      // 文字を打っている・ほかのキーと組み合わせ・編集画面や確認が開いているときは何もしない
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.defaultPrevented) return;
+      const t = e.target;
+      if (t instanceof HTMLElement && (t.isContentEditable || t.closest("input, textarea, select"))) return;
+      if (document.querySelector('[aria-modal="true"], dialog[open]')) return;
+      keyActions.current(e);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const openDay = (day: Ymd) => {
     setDate(day);
@@ -616,6 +661,7 @@ export function Dashboard({
               <NotebookPen className="h-5 w-5" />
               <span className="hidden sm:inline">解いた問題を登録</span>
             </a>
+            <KeyboardHelp open={helpOpen} onOpenChange={setHelpOpen} />
             <Link href="/settings" className="grid h-11 w-11 place-items-center rounded-md hover:bg-foreground/5 md:h-9 md:w-9" aria-label="設定">
               <Settings className="h-5 w-5" />
             </Link>
@@ -781,11 +827,7 @@ export function Dashboard({
       {/* 追加ボタン: 親指の届く右下。今日の表示（スマホ）はいま開いている区分に、週・月は表示中の日に予定として追加（種類は編集画面で変えられる） */}
       <button
         type="button"
-        onClick={() =>
-          view === "day"
-            ? setEditing({ mode: "create", category: mobileTab, defaultDate: mobileTab === "someday" ? today : date })
-            : addOnDay(date)
-        }
+        onClick={addNew}
         className={cn(
           "fixed right-4 z-30 grid h-14 w-14 place-items-center rounded-full bg-foreground text-background shadow-lg active:scale-95 md:right-6",
           view === "day" && "md:hidden",

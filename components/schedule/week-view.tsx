@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { holidayName } from "@/lib/holidays";
-import { cssVar, OVERDUE_COLOR } from "@/lib/colors";
+import { cssVar, OVERDUE_COLOR, eventColor } from "@/lib/colors";
 import { WEEKDAY_LABELS, weekdayOf, isOverdue, type Ymd } from "@/lib/date";
 import { isRepeating, selectDay, type ScheduleData } from "@/lib/schedule";
 import type { ScheduleEvent, Task } from "@/lib/types";
@@ -190,7 +190,7 @@ export function WeekView({
                 {s.event.map((e) => (
                   <Chip
                     key={e.id}
-                    color={cssVar("event")}
+                    color={eventColor(e)}
                     label={eventShortTime(e, day)}
                     title={e.title}
                     onClick={() => onEditEvent(e)}

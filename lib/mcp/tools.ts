@@ -116,7 +116,8 @@ export function registerTools(server: McpServer) {
       description:
         "予定を追加する。時刻は日本時間。all_day=true なら start/end は YYYY-MM-DD（end 省略で1日）。" +
         "all_day=false なら start/end は YYYY-MM-DDTHH:MM（end 省略で1時間）。" +
-        "繰り返すときは repeat（daily/weekly/monthly）。weekly は repeat_weekdays で曜日（省略で1回目の曜日）、repeat_until で終わりの日。",
+        "繰り返すときは repeat（daily/weekly/monthly）。weekly は repeat_weekdays で曜日（省略で1回目の曜日）、repeat_until で終わりの日。" +
+        "color で予定だけの色を付けられる（省略でいつもの予定の色）。",
       inputSchema: z.object({
         title: z.string().min(1).max(200),
         memo: z.string().max(2000).optional(),
@@ -126,6 +127,7 @@ export function registerTools(server: McpServer) {
         repeat: z.enum(["none", "daily", "weekly", "monthly"]).optional(),
         repeat_weekdays: weekdays.optional(),
         repeat_until: ymd.optional(),
+        color: z.string().max(20).optional().describe("色の名前（紫・青・緑・オレンジ など。設定画面と同じ選択肢）。空文字でいつもの予定の色"),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false },
     },
@@ -200,7 +202,7 @@ export function registerTools(server: McpServer) {
     {
       title: "予定を変更",
       description:
-        "予定のタイトル・メモ・日時・繰り返しを変える。event_id は list_items の予定の [id: ...]。指定しなかった項目は今のまま。" +
+        "予定のタイトル・メモ・日時・繰り返し・色を変える。event_id は list_items の予定の [id: ...]。指定しなかった項目は今のまま。" +
         "日時の形は add_event と同じ（日本時間。終日: YYYY-MM-DD / 時間指定: YYYY-MM-DDTHH:MM）。start だけ変えると長さを保って動かす。" +
         "終日⇔時間指定を切り替えるときは start も指定する。繰り返しの予定は、すべての回に反映する（1回だけの変更はできない）。" +
         "memo と repeat_until は空文字で消せる。repeat=none で繰り返しをやめる。",
@@ -214,6 +216,7 @@ export function registerTools(server: McpServer) {
         repeat: z.enum(["none", "daily", "weekly", "monthly"]).optional(),
         repeat_weekdays: weekdays.optional(),
         repeat_until: z.string().optional().describe("繰り返しの終わりの日 YYYY-MM-DD。空文字で終わりなし"),
+        color: z.string().max(20).optional().describe("色の名前（紫・青・緑・オレンジ など。設定画面と同じ選択肢）。空文字でいつもの予定の色"),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     },

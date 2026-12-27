@@ -275,6 +275,11 @@ function buildCell(cell, s, perCell, overdueColor) {
     const line = cell.addStack();
     line.centerAlignContent();
     const color = item.overdue ? new Color(overdueColor) : INK;
+    // 予定だけの色があれば、頭に小さな丸で出す
+    if (item.color && /^#[0-9a-f]{6}$/i.test(item.color)) {
+      addText(line, "●", { size: 8, color: new Color(item.color) });
+      line.addSpacer(3);
+    }
     if (item.sub && s.key === "event") {
       addText(line, item.sub, { size: 10, color: MUTED });
       line.addSpacer(4);
