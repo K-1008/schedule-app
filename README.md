@@ -6,6 +6,14 @@
 
 **公開URL**: https://schedule-app-eight-gamma.vercel.app
 
+**デモ用アカウント**（サンプルデータ入り）:
+
+| メール | パスワード |
+|---|---|
+| `demo@example.com` | `demo-study-2026` |
+
+自由に操作してかまいません。データは毎朝4時（日本時間）に元の状態へ戻ります。復習アプリ（[study-scheduler](https://github.com/K-1008/study-scheduler)）と同じアカウントなので、今日のタスクの欄には復習アプリの「今日の復習」も並びます。
+
 ![今日の表示（PC）](docs/screenshots/day.png)
 
 | 週の表示 | 月の表示 |
@@ -81,6 +89,10 @@ Vercel のサーバーは世界標準時（UTC）で動くため、そのまま�
 4. `npm run dev` で起動し、http://localhost:3000 を開く
 
 テスト: `npm test`
+
+### デモ用アカウントのデータ
+
+`supabase/demo/reset_demo.sql` を SQL Editor で実行すると、`demo@example.com` にサンプルデータが入り、毎朝4時5分（日本時間）に pg_cron で入れ直されます。アカウントの作り方と復習のサンプルデータは、study-scheduler の `supabase/demo/reset_demo.sql` にあり、そちらを先に実行します。
 
 ## フォルダ構成
 

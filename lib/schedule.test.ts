@@ -164,3 +164,24 @@ test("繰り返し: 日をまたぐ回は翌日にも出る。繰り返さない
   assert.equal(occurrenceOn(legacy, "2026-12-20"), null);
   assert.equal(repeatLabel(legacy), null);
 });
+
+test("復習アプリの復習: 今日は遅れの大きい順に今日までの分、先の日はその日の分を出す", () => {
+  const data: ScheduleData = {
+    tasks: [],
+    logs: [],
+    events: [],
+    reviews: [
+      { id: "today", title: "今日の分", tag: "E資格", dueDay: TODAY },
+      { id: "late", title: "遅れ", tag: null, dueDay: "2026-12-13" },
+      { id: "future", title: "明日の分", tag: null, dueDay: "2026-12-17" },
+    ],
+  };
+  assert.deepEqual(selectDay(data, TODAY, TODAY).review.map((r) => r.id), ["late", "today"]);
+  assert.deepEqual(selectDay(data, "2026-12-17", TODAY).review.map((r) => r.id), ["future"]);
+  // 週・月のマス(due-on-day)の今日は、今日が復習日のものだけ
+  assert.deepEqual(selectDay(data, TODAY, TODAY, "due-on-day").review.map((r) => r.id), ["today"]);
+  // 過去の日には出さない
+  assert.deepEqual(selectDay(data, "2026-12-13", TODAY).review, []);
+  // 表を作る前(reviews が無い)でも動く
+  assert.deepEqual(selectDay({ tasks: [], logs: [], events: [] }, TODAY, TODAY).review, []);
+});
