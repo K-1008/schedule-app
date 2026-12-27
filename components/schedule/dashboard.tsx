@@ -40,6 +40,7 @@ function eventDates(e: ScheduleEvent): Partial<EventInput> {
 }
 import { toggleMonthCategory, type MonthCategory } from "@/lib/settings";
 import { useSwipe } from "./use-swipe";
+import { fetchRange, viewRange, VIEW_COOKIE, type View } from "@/lib/view";
 import { holidayName } from "@/lib/holidays";
 import { selectDay, selectSomeday, shiftEvent, type ScheduleData } from "@/lib/schedule";
 import { createClient } from "@/lib/supabase/client";
@@ -53,7 +54,6 @@ import { Editor, type EditTarget } from "./editor";
 import { Toasts, type Toast } from "./toasts";
 import { SomedayPanel, type ScheduleMode } from "./someday-panel";
 
-type View = "day" | "week" | "month";
 
 const LAYOUT_KEY = "schedule.layout";
 const SOMEDAY_OPEN_KEY = "schedule.somedayOpen";
@@ -86,6 +86,7 @@ export function Dashboard({
   initialColors,
   initialMonthCategories,
   initialDay,
+  initialView = "day",
   initialData,
   initialAt,
 }: {
@@ -94,6 +95,8 @@ export function Dashboard({
   initialMonthCategories: MonthCategory[];
   /** サーバーで先に取った「今日」の分（取れなければ null で、画面側で取る） */
   initialDay?: Ymd;
+  /** 最後に選んだ表示（Cookie）。initialData はこの表示の期間で取ってある */
+  initialView?: View;
   initialData?: ScheduleData | null;
   /** initialData をサーバーで取った時刻（端末に残した画面から開いたときは古い） */
   initialAt?: number;
@@ -107,7 +110,12 @@ export function Dashboard({
   }, []);
   const today = todayJst(now);
 
-  const [view, setView] = useState<View>("day");
+  const [view, setView] = useState<View>(initialView);
+  // 選んだ表示を覚えておき、開き直したときもその表示で始める（サーバーが Cookie を読む）。
+  // 開くたびに書き直すのは、iPhone の Safari が JavaScript で付けた Cookie を7日ほどで消すため
+  useEffect(() => {
+    document.cookie = `${VIEW_COOKIE}=${view}; path=/; max-age=31536000; samesite=lax`;
+  }, [view]);
   const [date, setDate] = useState<Ymd>(today);
   // 「今日」を見ている間に日付が変わったら、新しい今日に合わせる
   const prevToday = useRef(today);
@@ -173,29 +181,22 @@ export function Dashboard({
   // ---- 表示期間とデータ ----
   const week = useMemo(() => weekDays(date), [date]);
   const grid = useMemo(() => monthGrid(date), [date]);
-  const [from, to] =
-    view === "day" ? [date, date] : view === "week" ? [week[0], week[6]] : [grid[0][0], grid.at(-1)![6]];
-  // 取りに行く期間は表示より前後に1つずつ広げる（前の日・次の日、前後の週、前後の月）。
-  // スワイプや矢印で移ったとき、手元のデータにもう入っているので中身がそろった状態で出る（裏で取り直す）
-  const [fetchFrom, fetchTo] =
-    view === "day"
-      ? [addDays(date, -1), addDays(date, 1)]
-      : view === "week"
-        ? [addDays(week[0], -7), addDays(week[6], 7)]
-        : [monthGrid(addMonths(date, -1))[0][0], monthGrid(addMonths(date, 1)).at(-1)![6]];
+  const [from, to] = viewRange(view, date);
+  // 取りに行く期間は表示より前後に1つずつ広い（lib/view.ts）
+  const [fetchFrom, fetchTo] = fetchRange(view, date);
 
   const [data, setData] = useState<ScheduleData | null>(initialData ?? null);
   // data がどの期間の分か（前後に広げて取った期間）。いまの表示期間が入っていなければ、
   // 前の期間のままなので「予定が無い」ように見える。その間は薄くして「読み込み中」を出す。
   // 前後の日・月へ移っただけなら先に取った分に入っているので、薄くせずにそのまま出す
   const [loaded, setLoaded] = useState<[Ymd, Ymd] | null>(
-    initialData && initialDay ? [addDays(initialDay, -1), addDays(initialDay, 1)] : null,
+    initialData && initialDay ? fetchRange(initialView, initialDay) : null,
   );
   const loading = !!data && !(loaded && loaded[0] <= from && to <= loaded[1]);
   // サーバーで先に取った分がいまの表示期間と同じで、取ったばかりなら、最初の読み込みを省く。
   // 端末に残した画面（public/sw.js）から開いたときは古いので、すぐ読み直す
   const skipFirstLoad = useRef(
-    !!initialData && initialDay === from && initialDay === to && Date.now() - (initialAt ?? 0) < FRESH_MS,
+    !!initialData && initialDay === date && Date.now() - (initialAt ?? 0) < FRESH_MS,
   );
   const fromCachedPage = useRef(!!initialData && !skipFirstLoad.current);
   const [error, setError] = useState<string | null>(null);
