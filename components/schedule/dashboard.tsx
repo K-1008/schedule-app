@@ -41,6 +41,7 @@ function eventDates(e: ScheduleEvent): Partial<EventInput> {
 import { toggleMonthCategory, type MonthCategory } from "@/lib/settings";
 import { useSwipe } from "./use-swipe";
 import { KeyboardHelp } from "./keyboard-help";
+import { useShortcuts } from "./use-shortcuts";
 import { fetchRange, viewRange, VIEW_COOKIE, type View } from "@/lib/view";
 import { holidayName } from "@/lib/holidays";
 import { selectDay, selectSomeday, shiftEvent, type ScheduleData } from "@/lib/schedule";
@@ -515,44 +516,16 @@ export function Dashboard({
       ? setEditing({ mode: "create", category: mobileTab, defaultDate: mobileTab === "someday" ? today : date })
       : addOnDay(date);
 
-  // ---- キーボード操作（PC。一覧は keyboard-help.tsx） ----
-  const [helpOpen, setHelpOpen] = useState(false);
-  const keyActions = useRef<(e: KeyboardEvent) => void>(() => {});
-  useEffect(() => {
-    keyActions.current = (e) => {
-      if (e.key === "?") {
-        e.preventDefault();
-        setHelpOpen((o) => !o);
-        return;
-      }
-      const go: Record<string, () => void> = {
-        ArrowLeft: () => move(-1),
-        ArrowRight: () => move(1),
-        t: () => setDate(today),
-        d: () => setView("day"),
-        w: () => setView("week"),
-        m: () => setView("month"),
-        n: () => addNew(),
-      };
-      const action = go[e.key.length === 1 ? e.key.toLowerCase() : e.key];
-      if (!action) return;
-      e.preventDefault();
-      setHelpOpen(false);
-      action();
-    };
+  // ---- キーボード操作（PC。処理は use-shortcuts.ts、一覧は keyboard-help.tsx） ----
+  const [helpOpen, setHelpOpen] = useShortcuts({
+    ArrowLeft: () => move(-1),
+    ArrowRight: () => move(1),
+    t: () => setDate(today),
+    d: () => setView("day"),
+    w: () => setView("week"),
+    m: () => setView("month"),
+    n: () => addNew(),
   });
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      // 文字を打っている・ほかのキーと組み合わせ・編集画面や確認が開いているときは何もしない
-      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.defaultPrevented) return;
-      const t = e.target;
-      if (t instanceof HTMLElement && (t.isContentEditable || t.closest("input, textarea, select"))) return;
-      if (document.querySelector('[aria-modal="true"], dialog[open]')) return;
-      keyActions.current(e);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
 
   const openDay = (day: Ymd) => {
     setDate(day);
